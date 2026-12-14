@@ -164,6 +164,24 @@ public sealed class PresetWorkspace
         try { Directory.Delete(old, true); } catch { }
     }
 
+    public void RestoreBackupFile(string backupDirectory, string relativeFilePath, string destinationPresetPath)
+    {
+        if (!Directory.Exists(backupDirectory)) throw new DirectoryNotFoundException(backupDirectory);
+        if (string.IsNullOrWhiteSpace(relativeFilePath) || Path.IsPathRooted(relativeFilePath))
+            throw new ArgumentException("Укажи относительный путь к файлу внутри пресета.");
+        var backupRoot = Path.GetFullPath(backupDirectory) + Path.DirectorySeparatorChar;
+        var source = Path.GetFullPath(Path.Combine(backupDirectory, relativeFilePath));
+        if (!source.StartsWith(backupRoot, StringComparison.OrdinalIgnoreCase) || !File.Exists(source))
+            throw new FileNotFoundException("Файл отсутствует в выбранной резервной копии или путь недопустим.", relativeFilePath);
+        var destinationRoot = Path.GetFullPath(destinationPresetPath) + Path.DirectorySeparatorChar;
+        var destination = Path.GetFullPath(Path.Combine(destinationPresetPath, relativeFilePath));
+        if (!destination.StartsWith(destinationRoot, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Недопустимый путь восстановления.");
+        BackupPreset(destinationPresetPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        File.Copy(source, destination, true);
+    }
+
     public string CreatePreset(string presetsRoot, string folderName)
     {
         var safe = ValidateFolderName(folderName);
