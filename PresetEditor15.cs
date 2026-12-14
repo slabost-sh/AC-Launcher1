@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 
 namespace ACLauncher;
@@ -53,7 +54,7 @@ public partial class MainWindow
         grid.Columns.Add(new DataGridTextColumn { Header = "SECTION", Binding = new Binding(nameof(IniKeyRow15.Section)), IsReadOnly = true, Width = 150 });
         grid.Columns.Add(new DataGridTextColumn { Header = "KEY", Binding = new Binding(nameof(IniKeyRow15.Key)), IsReadOnly = true, Width = 210 });
         grid.Columns.Add(new DataGridTextColumn { Header = "DESCRIPTION", Binding = new Binding(nameof(IniKeyRow15.Description)), IsReadOnly = true, Width = 260 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "VALUE", Binding = new Binding(nameof(IniKeyRow15.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(CreateIniValueColumn15());
         if (category is "ADVANCED" or "DETAILS")
         {
             grid.Height = 210;
@@ -91,6 +92,33 @@ public partial class MainWindow
     }
 
 
+    private static DataGridTemplateColumn CreateIniValueColumn15()
+    {
+        var display = new FrameworkElementFactory(typeof(TextBlock));
+        display.SetBinding(TextBlock.TextProperty, new Binding(nameof(IniKeyRow15.Value)));
+        var displayTemplate = new DataTemplate { VisualTree = display };
+        var editorRoot = new FrameworkElementFactory(typeof(Grid));
+        var textBox = new FrameworkElementFactory(typeof(TextBox));
+        textBox.SetBinding(TextBox.TextProperty, new Binding(nameof(IniKeyRow15.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        var textStyle = new Style(typeof(TextBox));
+        textStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+        var hideTextForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsBoolean)), Value = true };
+        hideTextForBoolean.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        textStyle.Triggers.Add(hideTextForBoolean);
+        textBox.SetValue(FrameworkElement.StyleProperty, textStyle);
+        editorRoot.AppendChild(textBox);
+        var combo = new FrameworkElementFactory(typeof(ComboBox));
+        combo.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(IniKeyRow15.ValueOptions)));
+        combo.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(IniKeyRow15.Value)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        var comboStyle = new Style(typeof(ComboBox));
+        comboStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        var showComboForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsBoolean)), Value = true };
+        showComboForBoolean.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+        comboStyle.Triggers.Add(showComboForBoolean);
+        combo.SetValue(FrameworkElement.StyleProperty, comboStyle);
+        editorRoot.AppendChild(combo);
+        return new DataGridTemplateColumn { Header = "VALUE", CellTemplate = displayTemplate, CellEditingTemplate = new DataTemplate { VisualTree = editorRoot }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) };
+    }
     private void ApplyPresetEditorLanguage15()
     {
         foreach (var grid in _sectionGrids15.Values)
@@ -367,4 +395,30 @@ public sealed class IniKeyRow15(string section, string key, string value, string
     public string Key { get; } = key;
     public string Description { get; set; } = description;
     public string Value { get; set; } = value;
+    public bool IsBoolean
+    {
+        get
+        {
+            var key = Key.ToUpperInvariant();
+            var booleanKey = key.EndsWith("_ALLOWED", StringComparison.Ordinal) ||
+                key is "LOCKED_ENTRY_LIST" or "LOOP_MODE" or "PICKUP_MODE_ENABLED" or "IS_OPEN" or
+                "RANDOMIZE" or "RANDOM_SKIN" or "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
+            return booleanKey && (Value.Trim().ToLowerInvariant() is "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off");
+        }
+    }
+    public string[] ValueOptions
+    {
+        get
+        {
+            var normalized = Value.Trim().ToLowerInvariant();
+            return normalized switch
+            {
+                "0" or "1" => new[] { "0", "1" },
+                "true" or "false" => new[] { "false", "true" },
+                "yes" or "no" => new[] { "no", "yes" },
+                "on" or "off" => new[] { "off", "on" },
+                _ => new[] { Value.Trim() }
+            };
+        }
+    }
 }
