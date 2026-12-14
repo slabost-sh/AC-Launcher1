@@ -274,7 +274,13 @@ public partial class MainWindow
     private void RestorePresetBackup_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedPresetPath == null) return;
-        var folder = Microsoft.VisualBasic.Interaction.InputBox("Вставь полный путь к папке резервной копии. Список копий хранится в %LOCALAPPDATA%\\ACLauncher\\PresetBackups.", "Восстановить пресет", "");
+        var backups = _workspace.ListBackups(Path.GetFileName(SelectedPresetPath));
+        var latest = backups.FirstOrDefault();
+        var choices = string.Join(Environment.NewLine, backups.Take(10).Select(x =>
+            (x.Manual ? "[РУЧНАЯ] " : "[АВТО] ") + x.Created.ToString("yyyy-MM-dd HH:mm:ss") + "  " + x.Directory));
+        var folder = Microsoft.VisualBasic.Interaction.InputBox(
+            "Найденные копии:" + Environment.NewLine + choices + Environment.NewLine + Environment.NewLine + "Путь к папке копии:",
+            "Восстановить пресет", latest?.Directory ?? "");
         if (string.IsNullOrWhiteSpace(folder)) return;
         var answer = MessageBox.Show("Заменить содержимое выбранного пресета этой копией? Текущее состояние сначала будет сохранено автоматически.", "Восстановление пресета", MessageBoxButton.YesNo, MessageBoxImage.Warning);
         if (answer != MessageBoxResult.Yes) return;
