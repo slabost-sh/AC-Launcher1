@@ -242,7 +242,7 @@ public partial class MainWindow
             "LOCKED_ENTRY_LIST" => "Заблокировать список участников", "LOOP_MODE" => "Повторять расписание сессий",
             "PIT_STOP_MANDATORY" => "Обязательный пит-стоп", "FIXED_SETUP" => "Использовать фиксированные настройки машины",
             "__CM_DYNAMIC_TRACK_OFF" => "Отключить динамическое состояние трассы",
-            "TIME" => "Продолжительность сессии", "IS_OPEN" => "Разрешить подключение во время сессии",
+            "TIME" => "Продолжительность сессии", "IS_OPEN" => "Подключение во время сессии: 0 — закрыто, 1 — открыто, 2 — до последнего момента",
             "WAIT_TIME" => "Задержка перед стартом", "LAPS" => "Лимит кругов", "DURATION" => "Лимит времени",
             "REVERSED_GRID" => "Обратная стартовая решётка", "MAX_BALLAST" or "MAX_BALLAST_KG" => "Максимальный балласт на автомобиль (кг)",
             "LEGAL_TYRES" => "Разрешённые типы шин (коды через ;)",
@@ -288,7 +288,7 @@ public partial class MainWindow
             "LOCKED_ENTRY_LIST" => "Lock entry list", "LOOP_MODE" => "Loop session schedule",
             "PIT_STOP_MANDATORY" => "Mandatory pit stop", "FIXED_SETUP" => "Use fixed car setups",
             "__CM_DYNAMIC_TRACK_OFF" => "Disable dynamic track state",
-            "TIME" => "Session duration", "IS_OPEN" => "Allow joining during session",
+            "TIME" => "Session duration", "IS_OPEN" => "Joining: 0 closed, 1 open, 2 open until the final moments",
             "WAIT_TIME" => "Pre-session delay", "LAPS" => "Lap limit", "DURATION" => "Time limit",
             "REVERSED_GRID" => "Reverse starting grid", "MAX_BALLAST" or "MAX_BALLAST_KG" => "Maximum per-car ballast (kg)",
             "LEGAL_TYRES" => "Allowed tyre compounds (semicolon-separated codes)",
@@ -340,6 +340,7 @@ public partial class MainWindow
     private static bool IsSessionsKey15(string section, string key)
     {
         var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
+        if (s == "DYNAMIC_TRACK") return false;
         return s is "BOOK" or "PRACTICE" or "QUALIFY" or "RACE" ||
             k.Contains("PRACTICE") || k.Contains("QUALIFY") || k.Contains("RACE") ||
             k.Contains("REGISTRATION") || k.Contains("PICKUP") || k.Contains("LOOP") ||
