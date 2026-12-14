@@ -3,6 +3,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Text;
+using System.Net.Http;
+using System.Reflection;
+using System.Security.Cryptography;
 using MessageBox = System.Windows.MessageBox;
 
 namespace ACLauncher;
@@ -265,13 +268,104 @@ public partial class MainWindow : System.Windows.Window
         if (File.Exists(path)) File.Copy(path, path + ".backup_" + stamp, false);
     }
 
-    private void CheckUpdates_Click(object sender, System.Windows.RoutedEventArgs e)
+    private static readonly HttpClient UpdateHttp = new();
+    private const string GitHubLatestReleaseApi = "https://api.github.com/repos/slabost-sh/AC-Launcher1/releases/latest";
+    private const string UpdateZipName = "ACLauncher-win-x64.zip";
+    private const string UpdateChecksumName = "ACLauncher-win-x64.zip.sha256";
+
+    private async void CheckUpdates_Click(object sender, System.Windows.RoutedEventArgs e)
     {
-        MessageBox.Show(
-            "Установлена версия 1.1.0.\\n\\nПроверка обновлений подготовлена в интерфейсе, но для автоматической загрузки нужно опубликовать релизы и подключить адрес репозитория.\\n\\nНастройки и профили уже хранятся отдельно от EXE и сохранятся при ручной замене файла.",
-            "Обновления AC Launcher",
-            System.Windows.MessageBoxButton.OK,
-            System.Windows.MessageBoxImage.Information);
+        var updateButton = sender as System.Windows.Controls.Button;
+        if (updateButton != null) updateButton.IsEnabled = false;
+        try
+        {
+            Log("Проверяем обновления на GitHub...");
+            if (!UpdateHttp.DefaultRequestHeaders.UserAgent.Any())
+                UpdateHttp.DefaultRequestHeaders.UserAgent.ParseAdd("ACLauncher-Updater/1.0");
+            using var response = await UpdateHttp.GetAsync(GitHubLatestReleaseApi);
+            response.EnsureSuccessStatusCode();
+            using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var root = document.RootElement;
+            var tag = root.GetProperty("tag_name").GetString() ?? "";
+            var remoteText = tag.TrimStart('v', 'V');
+            var localVersion = Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 1, 0);
+            if (!Version.TryParse(remoteText, out var remoteVersion))
+                throw new InvalidDataException("GitHub вернул некорректный номер версии: " + tag);
+
+            if (remoteVersion <= localVersion)
+            {
+                MessageBox.Show($"Установлена последняя версия ({localVersion}).", "Обновления AC Launcher",
+                    System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                Log("Обновлений нет.");
+                return;
+            }
+
+            var assets = root.GetProperty("assets").EnumerateArray().ToArray();
+            string? FindAssetUrl(string name)
+            {
+                foreach (var asset in assets)
+                    if (string.Equals(asset.GetProperty("name").GetString(), name, StringComparison.OrdinalIgnoreCase))
+                        return asset.GetProperty("browser_download_url").GetString();
+                return null;
+            }
+            var zipUrl = FindAssetUrl(UpdateZipName);
+            var checksumUrl = FindAssetUrl(UpdateChecksumName);
+            if (string.IsNullOrWhiteSpace(zipUrl) || string.IsNullOrWhiteSpace(checksumUrl))
+                throw new InvalidDataException("В релизе отсутствует архив или файл контрольной суммы.");
+
+            var answer = MessageBox.Show(
+                $"Доступна новая версия {remoteVersion}.\\nУстановленная версия: {localVersion}.\\n\\nСкачать и установить обновление?",
+                "Обновление AC Launcher", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+            if (answer != System.Windows.MessageBoxResult.Yes) return;
+
+            var updateDir = Path.Combine(_dataDir, "updates");
+            Directory.CreateDirectory(updateDir);
+            var archivePath = Path.Combine(updateDir, UpdateZipName);
+            Log("Скачиваем обновление...");
+            var archiveBytes = await UpdateHttp.GetByteArrayAsync(zipUrl);
+            var checksumText = await UpdateHttp.GetStringAsync(checksumUrl);
+            var expectedHash = checksumText.Split(new[] { ' ', '\\t', '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)[0]
+                .Trim().ToLowerInvariant();
+            var actualHash = Convert.ToHexString(SHA256.HashData(archiveBytes)).ToLowerInvariant();
+            if (expectedHash.Length != 64 || !CryptographicOperations.FixedTimeEquals(
+                Encoding.ASCII.GetBytes(expectedHash), Encoding.ASCII.GetBytes(actualHash)))
+                throw new InvalidDataException("Контрольная сумма обновления не совпала. Установка отменена.");
+
+            await File.WriteAllBytesAsync(archivePath, archiveBytes);
+            var appPath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
+            if (string.IsNullOrWhiteSpace(appPath)) throw new InvalidOperationException("Не удалось определить путь к лаунчеру.");
+            var updaterPath = Path.Combine(AppContext.BaseDirectory, "Updater.ps1");
+            if (!File.Exists(updaterPath)) throw new FileNotFoundException("Не найден помощник установки Updater.ps1.", updaterPath);
+
+            var start = new ProcessStartInfo { FileName = "powershell.exe", UseShellExecute = false, CreateNoWindow = true };
+            start.ArgumentList.Add("-NoProfile");
+            start.ArgumentList.Add("-ExecutionPolicy");
+            start.ArgumentList.Add("Bypass");
+            start.ArgumentList.Add("-File");
+            start.ArgumentList.Add(updaterPath);
+            start.ArgumentList.Add("-ProcessId");
+            start.ArgumentList.Add(Environment.ProcessId.ToString());
+            start.ArgumentList.Add("-ArchivePath");
+            start.ArgumentList.Add(archivePath);
+            start.ArgumentList.Add("-InstallDir");
+            start.ArgumentList.Add(AppContext.BaseDirectory);
+            start.ArgumentList.Add("-ExeName");
+            start.ArgumentList.Add(Path.GetFileName(appPath));
+
+            Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить помощник обновления.");
+            Log("Обновление проверено. Закрываем лаунчер для установки...");
+            Close();
+        }
+        catch (Exception ex)
+        {
+            Log("Ошибка обновления: " + ex.Message);
+            MessageBox.Show("Не удалось проверить или установить обновление.\\n\\n" + ex.Message,
+                "Обновления AC Launcher", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+        }
+        finally
+        {
+            if (updateButton != null && IsLoaded) updateButton.IsEnabled = true;
+        }
     }
 
     private void SaveSettings_Click(object sender, System.Windows.RoutedEventArgs e) => SaveSettings();
