@@ -1,0 +1,232 @@
+using Microsoft.Win32;
+using System.Collections.ObjectModel;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
+
+namespace ACLauncher;
+
+public partial class MainWindow
+{
+    private readonly PresetWorkspace _workspace = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ACLauncher"));
+    private readonly Dictionary<string, DataGrid> _sectionGrids15 = new(StringComparer.Ordinal);
+    private TextBox? _extraCfgEditor15;
+    private TextBox? _detailsEditor15;
+
+    private void InitializePresetEditor15()
+    {
+        BuildIniEditor15(RulesEditorHost, "RULES", IsRulesKey15);
+        BuildIniEditor15(ConditionsEditorHost, "CONDITIONS", IsConditionsKey15);
+        BuildIniEditor15(SessionsEditorHost, "SESSIONS", IsSessionsKey15);
+        BuildIniEditor15(AdvancedEditorHost, "ADVANCED", IsAdvancedKey15);
+        BuildIniEditor15(DetailsEditorHost, "DETAILS", IsDetailsKey15);
+    }
+
+    private void BuildIniEditor15(ContentControl host, string category, Func<string,string,bool> filter)
+    {
+        var root = new DockPanel { Margin = new Thickness(10) };
+        var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        var save = new Button { Content = "СОХРАНИТЬ " + category, Background = (System.Windows.Media.Brush)FindResource("AccentBrush") };
+        save.Click += (_, _) => SaveIniCategory15(category);
+        var reload = new Button { Content = "ПЕРЕЧИТАТЬ" };
+        reload.Click += (_, _) => LoadIniCategory15(category);
+        actions.Children.Add(save); actions.Children.Add(reload);
+        DockPanel.SetDock(actions, Dock.Top); root.Children.Add(actions);
+        var grid = new DataGrid { AutoGenerateColumns = false, CanUserAddRows = false, IsReadOnly = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column, Margin = new Thickness(0,8,0,0),
+            Background = (System.Windows.Media.Brush)FindResource("PanelBrush"), Foreground = (System.Windows.Media.Brush)FindResource("TextBrush") };
+        grid.Columns.Add(new DataGridTextColumn { Header = "SECTION", Binding = new Binding(nameof(IniKeyRow15.Section)), IsReadOnly = true, Width = 150 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "KEY", Binding = new Binding(nameof(IniKeyRow15.Key)), IsReadOnly = true, Width = 230 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "VALUE", Binding = new Binding(nameof(IniKeyRow15.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        root.Children.Add(grid);
+        _sectionGrids15[category] = grid;
+        if (category == "ADVANCED")
+        {
+            var yamlPanel = new StackPanel { Margin = new Thickness(0,10,0,0) };
+            yamlPanel.Children.Add(new TextBlock { Text = "extra_cfg.yml • исходный YAML (сохранение текста без преобразования)", FontWeight = FontWeights.Bold, Margin = new Thickness(0,4,0,4) });
+            _extraCfgEditor15 = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 180, MaxHeight = 250, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
+            yamlPanel.Children.Add(_extraCfgEditor15);
+            var saveYaml = new Button { Content = "СОХРАНИТЬ extra_cfg.yml" };
+            saveYaml.Click += (_, _) => SaveExtraCfg15();
+            yamlPanel.Children.Add(saveYaml);
+            DockPanel.SetDock(yamlPanel, Dock.Bottom); root.Children.Add(yamlPanel);
+        }
+        if (category == "DETAILS")
+        {
+            var detailPanel = new StackPanel { Margin = new Thickness(0,10,0,0) };
+            detailPanel.Children.Add(new TextBlock { Text = "cm_content • JSON содержимого пресета (только просмотр)", FontWeight = FontWeights.Bold });
+            _detailsEditor15 = new TextBox { AcceptsReturn = true, IsReadOnly = true, TextWrapping = TextWrapping.NoWrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 150, MaxHeight = 210, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
+            detailPanel.Children.Add(_detailsEditor15);
+            DockPanel.SetDock(detailPanel, Dock.Bottom); root.Children.Add(detailPanel);
+        }
+        host.Content = root;
+    }
+
+    private void OnPresetSelected15()
+    {
+        foreach (var category in _sectionGrids15.Keys.ToArray()) LoadIniCategory15(category);
+        var folder = SelectedPresetPath;
+        if (folder == null) return;
+        var yaml = Path.Combine(folder, "extra_cfg.yml");
+        if (_extraCfgEditor15 != null) _extraCfgEditor15.Text = File.Exists(yaml) ? File.ReadAllText(yaml) : "";
+        var json = Path.Combine(folder, "cm_content", "content.json");
+        if (_detailsEditor15 != null) _detailsEditor15.Text = File.Exists(json) ? File.ReadAllText(json) : "Файл cm_content/content.json отсутствует.";
+    }
+
+    private void LoadIniCategory15(string category)
+    {
+        if (!_sectionGrids15.TryGetValue(category, out var grid)) return;
+        var cfg = SelectedPresetCfg;
+        if (cfg == null || !File.Exists(cfg)) { grid.ItemsSource = null; return; }
+        var rows = new ObservableCollection<IniKeyRow15>();
+        foreach (var section in PresetWorkspace.ReadIniSections(cfg))
+        foreach (var item in section.Items)
+        {
+            var include = category switch
+            {
+                "RULES" => IsRulesKey15(section.Name, item.Key),
+                "CONDITIONS" => IsConditionsKey15(section.Name, item.Key),
+                "SESSIONS" => IsSessionsKey15(section.Name, item.Key),
+                "ADVANCED" => IsAdvancedKey15(section.Name, item.Key),
+                "DETAILS" => IsDetailsKey15(section.Name, item.Key),
+                _ => false
+            };
+            if (include) rows.Add(new IniKeyRow15(section.Name, item.Key, item.Value));
+        }
+        grid.ItemsSource = rows;
+    }
+
+    private void SaveIniCategory15(string category)
+    {
+        var path = SelectedPresetCfg;
+        if (path == null || !File.Exists(path) || !_sectionGrids15.TryGetValue(category, out var grid)) return;
+        try
+        {
+            grid.CommitEdit(DataGridEditingUnit.Cell, true); grid.CommitEdit(DataGridEditingUnit.Row, true);
+            _workspace.BackupPreset(SelectedPresetPath!);
+            var text = File.ReadAllText(path);
+            if (grid.ItemsSource is IEnumerable<IniKeyRow15> rows)
+                foreach (var row in rows) text = PresetWorkspace.SetIniValue(text, row.Section, row.Key, row.Value ?? "");
+            File.WriteAllText(path, text, new UTF8Encoding(false));
+            Log("Сохранён раздел " + category + " в " + Path.GetFileName(SelectedPresetPath));
+            MessageBox.Show("Параметры " + category + " сохранены. Создана резервная копия всей папки пресета.");
+            RefreshPresets(showMessages: false);
+            OnPresetSelected15();
+        }
+        catch (Exception ex) { MessageBox.Show("Не удалось сохранить " + category + ": " + ex.Message); }
+    }
+
+    private void SaveExtraCfg15()
+    {
+        var folder = SelectedPresetPath;
+        if (folder == null || _extraCfgEditor15 == null) return;
+        var path = Path.Combine(folder, "extra_cfg.yml");
+        try
+        {
+            _workspace.BackupPreset(folder);
+            File.WriteAllText(path, _extraCfgEditor15.Text, new UTF8Encoding(false));
+            Log("Сохранён extra_cfg.yml выбранного пресета.");
+            MessageBox.Show("extra_cfg.yml сохранён. Перед записью создана полная резервная копия пресета.");
+        }
+        catch (Exception ex) { MessageBox.Show("Ошибка сохранения YAML: " + ex.Message); }
+    }
+
+    private static bool IsRulesKey15(string section, string key)
+    {
+        var k = key.ToUpperInvariant();
+        return section.Equals("SERVER", StringComparison.OrdinalIgnoreCase) &&
+            (k.Contains("ALLOWED") || k.Contains("VOTE") || k.Contains("KICK") || k.Contains("BAN") ||
+             k.Contains("CONTACT") || k.Contains("FUEL") || k.Contains("DAMAGE") || k.Contains("TYRE") ||
+             k.Contains("TIRE") || k.Contains("BALLAST") || k.Contains("JUMP") || k.Contains("GAS_CUT") ||
+             k.Contains("PENALTY") || k.Contains("STABILITY") || k.Contains("CLUTCH") || k.Contains("MIRROR") ||
+             k.Contains("BLANKET") || k.Contains("ABS") || k.Contains("TC_"));
+    }
+    private static bool IsConditionsKey15(string section, string key)
+    {
+        var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
+        return s.StartsWith("WEATHER", StringComparison.Ordinal) ||
+            k.Contains("WEATHER") || k.Contains("SUN_ANGLE") || k.Contains("TIME_OF_DAY") ||
+            k.Contains("AMBIENT") || k.Contains("ROAD_TEMP") || k.Contains("WIND") ||
+            k.Contains("DYNAMIC_TRACK") || k.Contains("RANDOMNESS") || k.Contains("TRANSFERRED") ||
+            k.Contains("LAPS_TO_IMPROVE");
+    }
+    private static bool IsSessionsKey15(string section, string key)
+    {
+        var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
+        return s is "PRACTICE" or "QUALIFY" or "RACE" ||
+            k.Contains("PRACTICE") || k.Contains("QUALIFY") || k.Contains("RACE") ||
+            k.Contains("REGISTRATION") || k.Contains("PICKUP") || k.Contains("LOOP") ||
+            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT");
+    }
+    private static bool IsAdvancedKey15(string section, string key)
+    {
+        var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
+        return s.Contains("FTP") || s.Contains("PLUGIN") || s.Contains("CM_") ||
+            k.Contains("FTP") || k.Contains("PLUGIN") || k.Contains("WEB") || k.Contains("HTTP") ||
+            k.Contains("PORT") || k.Contains("AUTH") || k.StartsWith("__CM_");
+    }
+    private static bool IsDetailsKey15(string section, string key)
+    {
+        var k = key.ToUpperInvariant();
+        return k.Contains("DESCRIPTION") || k.Contains("DETAIL") || k.Contains("DOWNLOAD") ||
+            k.Contains("CONTENT") || k.Contains("ID");
+    }
+
+    private void CreatePreset_Click(object sender, RoutedEventArgs e)
+    {
+        var root = PresetsDirectory;
+        if (root == null) { MessageBox.Show("Сначала укажи папку server/presets в настройках."); return; }
+        var name = Microsoft.VisualBasic.Interaction.InputBox("Имя новой папки пресета:", "Создать пресет", "Новый сервер");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try { var path = _workspace.CreatePreset(root, name); RefreshPresets(false); PresetsList.SelectedItem = _presetFolders.FirstOrDefault(x => x.FullPath == path); }
+        catch (Exception ex) { MessageBox.Show("Не удалось создать пресет: " + ex.Message); }
+    }
+
+    private void DuplicatePreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPresetPath == null) { MessageBox.Show("Выбери пресет."); return; }
+        var defaultName = Path.GetFileName(SelectedPresetPath) + " - копия";
+        var name = Microsoft.VisualBasic.Interaction.InputBox("Имя папки копии:", "Копировать пресет", defaultName);
+        if (string.IsNullOrWhiteSpace(name)) return;
+        try { var path = _workspace.DuplicatePreset(SelectedPresetPath, name); RefreshPresets(false); PresetsList.SelectedItem = _presetFolders.FirstOrDefault(x => x.FullPath == path); }
+        catch (Exception ex) { MessageBox.Show("Не удалось скопировать пресет: " + ex.Message); }
+    }
+
+    private void DeletePreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPresetPath == null) return;
+        var answer = MessageBox.Show("Удалить папку пресета «" + Path.GetFileName(SelectedPresetPath) + "»? Перед удалением будет создана ручная резервная копия.", "Удаление пресета", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+        try { _workspace.DeletePreset(SelectedPresetPath); RefreshPresets(false); }
+        catch (Exception ex) { MessageBox.Show("Не удалось удалить пресет: " + ex.Message); }
+    }
+
+    private void ManualBackupPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPresetPath == null) return;
+        try { _workspace.BackupPreset(SelectedPresetPath, manual: true); MessageBox.Show("Ручная копия всей папки пресета сохранена в %LOCALAPPDATA%\\ACLauncher\\PresetBackups."); }
+        catch (Exception ex) { MessageBox.Show("Ошибка резервного копирования: " + ex.Message); }
+    }
+
+    private void RestorePresetBackup_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPresetPath == null) return;
+        var folder = Microsoft.VisualBasic.Interaction.InputBox("Вставь полный путь к папке резервной копии. Список копий хранится в %LOCALAPPDATA%\\ACLauncher\\PresetBackups.", "Восстановить пресет", "");
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        var answer = MessageBox.Show("Заменить содержимое выбранного пресета этой копией? Текущее состояние сначала будет сохранено автоматически.", "Восстановление пресета", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+        try { _workspace.RestoreBackup(folder, SelectedPresetPath); RefreshPresets(false); OnPresetSelected15(); MessageBox.Show("Пресет восстановлен."); }
+        catch (Exception ex) { MessageBox.Show("Не удалось восстановить пресет: " + ex.Message); }
+    }
+}
+
+public sealed class IniKeyRow15(string section, string key, string value)
+{
+    public string Section { get; } = section;
+    public string Key { get; } = key;
+    public string Value { get; set; } = value;
+}
