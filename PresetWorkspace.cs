@@ -47,7 +47,11 @@ public sealed class PresetWorkspace
             var equals = raw.IndexOf('=');
             if (equals <= 0) continue;
             if (raw[..equals].Trim().Equals(key, StringComparison.OrdinalIgnoreCase))
-                return raw[(equals + 1)..].Trim();
+            {
+                var rawValue = raw[(equals + 1)..].Trim();
+                var inlineComment = Regex.Match(rawValue, @"\s+[;#]");
+                return inlineComment.Success ? rawValue[..inlineComment.Index].TrimEnd() : rawValue;
+            }
         }
         return "";
     }
