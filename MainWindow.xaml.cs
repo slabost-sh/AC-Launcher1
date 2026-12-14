@@ -27,6 +27,7 @@ public partial class MainWindow : System.Windows.Window
         LoadSettings();
         LoadProfile();
         TryAutoDetect();
+        ScanTracks(showMessages: false);
     }
 
     private void Log(string message)
@@ -141,6 +142,48 @@ public partial class MainWindow : System.Windows.Window
         CarsCountText.Text = $"{CarsList.Items.Count} car folders found. Select multiple for Mixed.";
         Log($"Scanned cars: {CarsList.Items.Count}");
     }
+    private void ScanTracks_Click(object sender, System.Windows.RoutedEventArgs e) => ScanTracks(showMessages: true);
+
+    private void ScanTracks(bool showMessages)
+    {
+        var currentTrack = TrackBox.Text.Trim();
+        TrackBox.Items.Clear();
+
+        if (AcPath == null)
+        {
+            TracksCountText.Text = "Сначала укажи папку Assetto Corsa в настройках.";
+            if (showMessages) System.Windows.MessageBox.Show("Select Assetto Corsa folder first.");
+            return;
+        }
+
+        var tracksFolder = Path.Combine(AcPath, "content", "tracks");
+        if (!Directory.Exists(tracksFolder))
+        {
+            TracksCountText.Text = "Папка content\\tracks не найдена.";
+            if (showMessages) System.Windows.MessageBox.Show("Could not find content\\tracks.");
+            return;
+        }
+
+        var trackIds = Directory.GetDirectories(tracksFolder)
+            .Select(Path.GetFileName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        foreach (var trackId in trackIds)
+            TrackBox.Items.Add(trackId);
+
+        // Editable ComboBox keeps custom IDs and profile values even if a track
+        // is not present in the current installation.
+        TrackBox.Text = currentTrack;
+        TracksCountText.Text = $"Найдено трасс: {trackIds.Length}. Можно выбрать из списка или ввести ID вручную.";
+        Log($"Scanned tracks: {trackIds.Length}");
+
+        if (showMessages)
+            System.Windows.MessageBox.Show($"Найдено трасс: {trackIds.Length}", "Сканирование трасс",
+                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+    }
+
     private void SelectAllCars_Click(object sender, System.Windows.RoutedEventArgs e)
     {
         for (int i = 0; i < CarsList.Items.Count; i++) CarsList.SelectedItems.Add(CarsList.Items[i]);
