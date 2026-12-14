@@ -366,7 +366,7 @@ public partial class MainWindow
         return s is "BOOK" or "PRACTICE" or "QUALIFY" or "RACE" ||
             k.Contains("PRACTICE") || k.Contains("QUALIFY") || k.Contains("RACE") ||
             k.Contains("REGISTRATION") || k.Contains("PICKUP") || k.Contains("LOOP") ||
-            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT") || k.Contains("INFINITE") || k.Contains("SESSION_START") || k.Contains("SESSION_TRANSFER") || k.Contains("LAP_GAIN") || s == "DYNAMIC_TRACK" ||
+            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT") || k.Contains("INFINITE") || k.Contains("SESSION_START") || k.Contains("SESSION_TRANSFER") || k.Contains("LAP_GAIN") ||
             k is "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
     }
     private static bool IsAdvancedKey15(string section, string key)
