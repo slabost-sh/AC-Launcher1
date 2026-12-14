@@ -830,7 +830,7 @@ public partial class MainWindow : System.Windows.Window
         {
             var eq=lines[i].IndexOf('=');
             if(eq<=0||!lines[i][..eq].Trim().Equals(key,StringComparison.OrdinalIgnoreCase))continue;
-            lines[i]=lines[i][..(eq+1)]+value;found=true;break;
+            lines[i]=PresetWorkspace.ReplaceIniValueLine(lines[i],key,value);found=true;break;
         }
         if(!found)
         {
