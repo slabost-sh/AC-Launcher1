@@ -242,8 +242,22 @@ public partial class MainWindow
             "__CM_DYNAMIC_TRACK_OFF" => "Отключить динамическое состояние трассы",
             "TIME" => "Продолжительность сессии", "IS_OPEN" => "Разрешить подключение во время сессии",
             "WAIT_TIME" => "Задержка перед стартом", "LAPS" => "Лимит кругов", "DURATION" => "Лимит времени",
-            "REVERSED_GRID" => "Обратная стартовая решётка", "MAX_BALLAST" => "Максимальный балласт",
-            "MAX_CONTACTS_PER_KM" => "Лимит контактов на километр", _ => "Параметр конфигурации сервера"
+            "REVERSED_GRID" => "Обратная стартовая решётка", "MAX_BALLAST" or "MAX_BALLAST_KG" => "Максимальный балласт на автомобиль (кг)",
+            "LEGAL_TYRES" => "Разрешённые типы шин (коды через ;)",
+            "ALLOWED_TYRES_OUT" => "Допустимое число колёс за пределами трассы",
+            "RACE_GAS_PENALTY_DISABLED" => "Отключить штраф сбросом газа за срез",
+            "START_RULE" => "Правило старта и штраф за фальстарт",
+            "BLACKLIST_MODE" => "Режим применения чёрного списка",
+            "KICK_QUORUM" => "Процент голосов для исключения игрока",
+            "VOTING_QUORUM" => "Процент голосов для голосования",
+            "MAX_CONTACTS_PER_KM" => "Лимит контактов на километр",
+            "REGISTER_TO_LOBBY" => "Публиковать сервер в общем списке",
+            "INFINITE" => "Бесконечная сессия (без автоматического завершения)",
+            "RACE_PIT_WINDOW_START" => "Начало окна обязательного пит-стопа",
+            "RACE_PIT_WINDOW_END" => "Конец окна обязательного пит-стопа",
+            "SESSION_START" => "Задержка до начала сессии",
+            "SESSION_TRANSFER" => "Передача состояния между сессиями",
+            "LAP_GAIN" => "Дополнительные круги после завершения времени", _ => "Параметр конфигурации сервера"
         };
         if (!english) return ru;
         return k switch
@@ -264,8 +278,22 @@ public partial class MainWindow
             "__CM_DYNAMIC_TRACK_OFF" => "Disable dynamic track state",
             "TIME" => "Session duration", "IS_OPEN" => "Allow joining during session",
             "WAIT_TIME" => "Pre-session delay", "LAPS" => "Lap limit", "DURATION" => "Time limit",
-            "REVERSED_GRID" => "Reverse starting grid", "MAX_BALLAST" => "Maximum ballast",
-            "MAX_CONTACTS_PER_KM" => "Contacts per kilometre limit", _ => "Server configuration parameter"
+            "REVERSED_GRID" => "Reverse starting grid", "MAX_BALLAST" or "MAX_BALLAST_KG" => "Maximum per-car ballast (kg)",
+            "LEGAL_TYRES" => "Allowed tyre compounds (semicolon-separated codes)",
+            "ALLOWED_TYRES_OUT" => "Allowed wheels outside track limits",
+            "RACE_GAS_PENALTY_DISABLED" => "Disable lift-off penalty for cutting",
+            "START_RULE" => "Start rule and jump-start penalty",
+            "BLACKLIST_MODE" => "Blacklist handling mode",
+            "KICK_QUORUM" => "Percentage of votes required to kick a player",
+            "VOTING_QUORUM" => "Percentage of votes required for a vote",
+            "MAX_CONTACTS_PER_KM" => "Contacts per kilometre limit",
+            "REGISTER_TO_LOBBY" => "Publish server in the public lobby",
+            "INFINITE" => "Infinite session (does not end automatically)",
+            "RACE_PIT_WINDOW_START" => "Mandatory pit-stop window start",
+            "RACE_PIT_WINDOW_END" => "Mandatory pit-stop window end",
+            "SESSION_START" => "Delay before session start",
+            "SESSION_TRANSFER" => "Transfer state between sessions",
+            "LAP_GAIN" => "Extra laps after timed session ends", _ => "Server configuration parameter"
         };
     }
     private static bool IsRulesKey15(string section, string key)
@@ -275,7 +303,7 @@ public partial class MainWindow
             (k.Contains("ALLOWED") || k.Contains("VOTE") || k.Contains("KICK") || k.Contains("BAN") ||
              k.Contains("CONTACT") || k.Contains("FUEL") || k.Contains("DAMAGE") || k.Contains("TYRE") ||
              k.Contains("TIRE") || k.Contains("BALLAST") || k.Contains("JUMP") || k.Contains("GAS_CUT") ||
-             k.Contains("PENALTY") || k.Contains("STABILITY") || k.Contains("CLUTCH") || k.Contains("MIRROR") ||
+             k.Contains("PENALTY") || k.Contains("STABILITY") || k.Contains("START_RULE") || k.Contains("BLACKLIST") || k.Contains("QUORUM") || k.Contains("CLUTCH") || k.Contains("MIRROR") ||
              k.Contains("BLANKET") || k.Contains("ABS") || k.Contains("TC_"));
     }
     private static bool IsConditionsKey15(string section, string key)
@@ -293,7 +321,7 @@ public partial class MainWindow
         return s is "PRACTICE" or "QUALIFY" or "RACE" ||
             k.Contains("PRACTICE") || k.Contains("QUALIFY") || k.Contains("RACE") ||
             k.Contains("REGISTRATION") || k.Contains("PICKUP") || k.Contains("LOOP") ||
-            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT") ||
+            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT") || k.Contains("INFINITE") || k.Contains("SESSION_START") || k.Contains("SESSION_TRANSFER") || k.Contains("LAP_GAIN") ||
             k is "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
     }
     private static bool IsAdvancedKey15(string section, string key)
