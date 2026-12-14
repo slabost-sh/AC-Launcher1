@@ -12,6 +12,7 @@
     <RootNamespace>ACLauncher</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="tests/**/*.cs" />
     <Content Include="Updater.ps1" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
