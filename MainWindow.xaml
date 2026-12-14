@@ -71,7 +71,16 @@
                         <StackPanel Margin="4">
                             <TextBlock Text="ПРОФИЛЬ ЗАЕЗДА" FontSize="17" FontWeight="Bold" Margin="0,0,0,12"/>
                             <TextBlock Text="Название сервера" Foreground="{StaticResource MutedBrush}"/><TextBox x:Name="ServerNameBox" Text="My Mixed AC Server"/>
-                            <TextBlock Text="ID папки трассы" Foreground="{StaticResource MutedBrush}"/><TextBox x:Name="TrackBox" Text="ks_nurburgring"/>
+                            <TextBlock Text="Трасса (ID папки)" Foreground="{StaticResource MutedBrush}"/>
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right" Content="СКАНИРОВАТЬ" Click="ScanTracks_Click"/>
+                                <ComboBox x:Name="TrackBox" IsEditable="True" Text="ks_nurburgring"
+                                          Background="#11151B" Foreground="#EEF1F5"
+                                          BorderBrush="#343C49" Padding="6" Margin="3"
+                                          ToolTip="Выбери найденную трассу или введи ID вручную"/>
+                            </DockPanel>
+                            <TextBlock x:Name="TracksCountText" Text="Трассы ещё не просканированы"
+                                       Foreground="{StaticResource MutedBrush}" Margin="4,0,4,6"/>
                             <TextBlock Text="ID конфигурации трассы (необязательно)" Foreground="{StaticResource MutedBrush}"/><TextBox x:Name="LayoutBox"/>
                             <TextBlock Text="Слоты для игроков (включая хоста)" Foreground="{StaticResource MutedBrush}"/>
                             <TextBox x:Name="SlotsBox" Text="8"/>
@@ -119,7 +128,7 @@
         <DockPanel Grid.Row="2" Margin="4,12,0,0">
             <TextBlock Text="AC LAUNCHER • WPF • AI ДЛЯ МУЛЬТИПЛЕЕРА ПОКА НЕ РЕАЛИЗОВАН"
                        Foreground="{StaticResource MutedBrush}" FontSize="10"/>
-            <TextBlock DockPanel.Dock="Right" Text="Версия 1.2.1" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
+            <TextBlock DockPanel.Dock="Right" Text="Версия 1.2.2" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
         </DockPanel>
     </Grid>
 </Window>
