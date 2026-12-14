@@ -23,8 +23,10 @@ jobs:
           [xml]$project = Get-Content ACLauncher.csproj
           $version = $project.Project.PropertyGroup.Version
           if ([string]::IsNullOrWhiteSpace($version)) { throw 'Version is missing from ACLauncher.csproj' }
-          if ("v$version" -ne "${{ github.ref_name }}" -and "${{ github.ref_type }}" -eq "tag") {
-            throw "Git tag "${{ github.ref_name }}" does not match application version v$version"
+          $refType = "${{ github.ref_type }}"
+          $refName = "${{ github.ref_name }}"
+          if ($refType -eq "tag" -and "v$version" -ne $refName) {
+            throw "Git tag '$refName' does not match application version v$version"
           }
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Build WPF app
