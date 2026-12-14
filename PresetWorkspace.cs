@@ -124,7 +124,10 @@ public sealed class PresetWorkspace
             if (section is null || trimmed.Length == 0 || trimmed.StartsWith(";") || trimmed.StartsWith("#")) continue;
             var equals = raw.IndexOf('=');
             if (equals <= 0) continue;
-            section.Items.Add(new IniItem(raw[..equals].Trim(), raw[(equals + 1)..].Trim()));
+            var rawValue = raw[(equals + 1)..].Trim();
+            var inlineComment = Regex.Match(rawValue, @"\s+[;#]");
+            var value = inlineComment.Success ? rawValue[..inlineComment.Index].TrimEnd() : rawValue;
+            section.Items.Add(new IniItem(raw[..equals].Trim(), value));
         }
         return result;
     }
