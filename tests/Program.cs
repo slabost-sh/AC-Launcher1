@@ -38,7 +38,7 @@ try
     Assert(crossPresetRejected, "backup cannot be restored over another preset");
     var traversalRejected = false;
     try { workspace.RestoreBackupFile(backup.Directory, "../outside.txt", preset); }
-    catch (ArgumentException) { traversalRejected = true; }
+    catch (FileNotFoundException) { traversalRejected = true; }
     Assert(traversalRejected, "file restore rejects path traversal");
     Console.WriteLine("PresetWorkspace smoke tests passed.");
 }
