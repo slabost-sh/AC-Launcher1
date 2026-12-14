@@ -268,7 +268,6 @@ public partial class MainWindow : System.Windows.Window
         if (index < 0) return;
         _profiles[index] = ReadEditor();
         SaveProfiles();
-        RefreshServerList(_activeProfileId);
     }
 
     private void ApplyProfile(ServerProfile p)
