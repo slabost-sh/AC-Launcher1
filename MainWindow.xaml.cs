@@ -76,6 +76,7 @@ public partial class MainWindow : System.Windows.Window
         ["ВОССТАНОВИТЬ ФАЙЛ"] = "RESTORE FILE",
         ["КОПИРОВАТЬ МАШИНУ"] = "CLONE CAR", ["УДАЛИТЬ ВСЕ"] = "DELETE ALL",
         ["＋ МАШИНА"] = "＋ ADD CAR", ["СОХРАНИТЬ ENTRY LIST"] = "SAVE ENTRY LIST",
+        ["Поле AI сохраняется в entry_list.ini, но штатный Kunos Dedicated Server не запускает AI-соперников в сетевой гонке."] = "The AI flag is saved to entry_list.ini, but the standard Kunos Dedicated Server does not run AI opponents in multiplayer races.",
         ["РАЗДЕЛ"] = "SECTION", ["КЛЮЧ"] = "KEY", ["ЗНАЧЕНИЕ"] = "VALUE",
         ["cm_content • JSON содержимого пресета (только просмотр)"] = "cm_content • preset content JSON (read-only)",
         ["ВАЖНО ОБ AI: стандартный Kunos Dedicated Server не добавляет ИИ-соперников в мультиплеерную сетку. Интеграция AI будет отдельным экспериментальным модулем. Эта версия создаёт только слоты для людей."] = "AI NOTE: the standard Kunos Dedicated Server does not add AI opponents to a multiplayer grid. AI integration will be a separate experimental module. This version creates human-player slots only."
