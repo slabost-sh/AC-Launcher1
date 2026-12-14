@@ -908,32 +908,33 @@ public partial class MainWindow : System.Windows.Window
     private List<string> GetPresetLaunchWarnings(string presetPath)
     {
         var warnings = new List<string>();
+        string T(string ru, string en) => _language == "en" ? en : ru;
         var configPath = Path.Combine(presetPath, "server_cfg.ini");
         var track = ReadIniValue(configPath, "SERVER", "TRACK").Trim();
         var layout = ReadIniValue(configPath, "SERVER", "CONFIG_TRACK").Trim();
         var maxClients = ReadIniValue(configPath, "SERVER", "MAX_CLIENTS").Trim();
         if (!int.TryParse(maxClients, out var slots) || slots < 1 || slots > 128)
-            warnings.Add("MAX_CLIENTS должен быть числом от 1 до 128.");
+            warnings.Add(T("MAX_CLIENTS должен быть числом от 1 до 128.", "MAX_CLIENTS must be a number from 1 to 128."));
         foreach (var key in new[] { "UDP_PORT", "TCP_PORT", "HTTP_PORT" })
         {
             var value = ReadIniValue(configPath, "SERVER", key).Trim();
             if (!int.TryParse(value, out var port) || port < 1 || port > 65535)
-                warnings.Add(key + " не задан или находится вне диапазона 1–65535.");
+                warnings.Add(T(key + " не задан или находится вне диапазона 1–65535.", key + " is missing or outside the range 1–65535."));
         }
         var allowedCars = ReadIniValue(configPath, "SERVER", "CARS")
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (allowedCars.Count == 0) warnings.Add("В SERVER/CARS не указаны разрешённые модели машин.");
+        if (allowedCars.Count == 0) warnings.Add(T("В SERVER/CARS не указаны разрешённые модели машин.", "No allowed car models are listed in SERVER/CARS."));
         if (AcPath is { Length: > 0 } acPath)
         {
             var tracksRoot = Path.Combine(acPath, "content", "tracks");
             if (track.Length == 0 || !Directory.Exists(Path.Combine(tracksRoot, track)))
-                warnings.Add("Трасса «" + (track.Length == 0 ? "(пусто)" : track) + "» не найдена в установленном контенте Assetto Corsa.");
+                warnings.Add(T("Трасса «" + (track.Length == 0 ? "(пусто)" : track) + "» не найдена в установленном контенте Assetto Corsa.", "Track '" + (track.Length == 0 ? "(empty)" : track) + "' was not found in the installed Assetto Corsa content."));
             else if (layout.Length > 0 && !Directory.Exists(Path.Combine(tracksRoot, track, "configs", layout)))
-                warnings.Add("Конфигурация трассы «" + layout + "» не найдена в папке трассы.");
+                warnings.Add(T("Конфигурация трассы «" + layout + "» не найдена в папке трассы.", "Track layout '" + layout + "' was not found in the track folder."));
             var carsRoot = Path.Combine(acPath, "content", "cars");
             foreach (var car in allowedCars.Where(name => !Directory.Exists(Path.Combine(carsRoot, name))))
-                warnings.Add("Разрешённая машина «" + car + "» не установлена локально.");
+                warnings.Add(T("Разрешённая машина «" + car + "» не установлена локально.", "Allowed car '" + car + "' is not installed locally."));
         }
         var entryPath = Path.Combine(presetPath, "entry_list.ini");
         if (File.Exists(entryPath))
@@ -943,12 +944,12 @@ public partial class MainWindow : System.Windows.Window
             foreach (System.Text.RegularExpressions.Match match in matches)
             {
                 var model = IniBlockValue(match.Groups[1].Value, "MODEL").Trim();
-                if (model.Length == 0) warnings.Add("В одной из записей ENTRY LIST не указана MODEL.");
+                if (model.Length == 0) warnings.Add(T("В одной из записей ENTRY LIST не указана MODEL.", "An ENTRY LIST entry has no MODEL value."));
                 else if (allowedCars.Count > 0 && !allowedCars.Contains(model))
-                    warnings.Add("Машина «" + model + "» из ENTRY LIST отсутствует в SERVER/CARS.");
+                    warnings.Add(T("Машина «" + model + "» из ENTRY LIST отсутствует в SERVER/CARS.", "Car '" + model + "' in ENTRY LIST is missing from SERVER/CARS."));
                 if (AcPath is { Length: > 0 } root && model.Length > 0 &&
                     !Directory.Exists(Path.Combine(root, "content", "cars", model)))
-                    warnings.Add("Машина «" + model + "» из ENTRY LIST не установлена локально.");
+                    warnings.Add(T("Машина «" + model + "» из ENTRY LIST не установлена локально.", "Car '" + model + "' from ENTRY LIST is not installed locally."));
             }
         }
         return warnings.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
@@ -1002,8 +1003,9 @@ public partial class MainWindow : System.Windows.Window
 
         var launchWarnings = GetPresetLaunchWarnings(preset.FullPath);
         if (launchWarnings.Count > 0 && MessageBox.Show(
-            "В пресете обнаружены потенциальные проблемы:\n\n• " + string.Join("\n• ", launchWarnings) +
-            "\n\nВсё равно запустить сервер?", "Проверка пресета", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            (_language == "en" ? "Potential preset problems detected:\n\n• " : "В пресете обнаружены потенциальные проблемы:\n\n• ") + string.Join("\n• ", launchWarnings) +
+            (_language == "en" ? "\n\nStart the server anyway?" : "\n\nВсё равно запустить сервер?"),
+            _language == "en" ? "Preset validation" : "Проверка пресета", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
 
         var backupDir = Path.Combine(cfg, "launcher-backups", DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
