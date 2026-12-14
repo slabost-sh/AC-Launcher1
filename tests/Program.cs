@@ -21,7 +21,7 @@ Directory.CreateDirectory(parserTestRoot);
 try
 {
     var parserTestFile = Path.Combine(parserTestRoot, "server_cfg.ini");
-    File.WriteAllText(parserTestFile, "[SERVER]\\nNAME=Visible ; keep this comment\\nHASH=value#literal\\n");
+    File.WriteAllText(parserTestFile, "[SERVER]\nNAME=Visible ; keep this comment\nHASH=value#literal\n");
     var parsedRows = PresetWorkspace.ReadIniSections(parserTestFile).Single().Items;
     Assert(parsedRows.Single(x => x.Key == "NAME").Value == "Visible", "inline comments are excluded from editable values");
     Assert(parsedRows.Single(x => x.Key == "HASH").Value == "value#literal", "comment marker without preceding whitespace remains part of value");
