@@ -849,10 +849,16 @@ public partial class MainWindow : System.Windows.Window
             MessageBox.Show(_language == "en" ? "Could not find a cars content folder in the server or client installation." : "Не найдена папка content/cars ни у сервера, ни у клиентской установки.");
             return;
         }
+        EntryGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell, true);
+        EntryGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true);
+        var safeCarsRoot = Path.GetFullPath(carsRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var changed = 0;
         foreach (var row in _entryRows)
         {
-            var skinsPath = Path.Combine(carsRoot, row.Model, "skins");
+            if (string.IsNullOrWhiteSpace(row.Model) || !string.Equals(Path.GetFileName(row.Model), row.Model, StringComparison.Ordinal)) continue;
+            var carPath = Path.GetFullPath(Path.Combine(carsRoot, row.Model));
+            if (!carPath.StartsWith(safeCarsRoot, StringComparison.OrdinalIgnoreCase)) continue;
+            var skinsPath = Path.Combine(carPath, "skins");
             if (!Directory.Exists(skinsPath)) continue;
             var skins = Directory.GetDirectories(skinsPath).Select(Path.GetFileName)
                 .Where(x => !string.IsNullOrWhiteSpace(x)).Cast<string>().ToArray();
@@ -916,6 +922,11 @@ public partial class MainWindow : System.Windows.Window
                 if ((row.CspCode ?? "").Contains('/') || (row.CspCode ?? "").Any(char.IsWhiteSpace))
                 {
                     MessageBox.Show(_language == "en" ? "CSP code must be entered without slashes or spaces." : "Код CSP нужно вводить без слешей и пробелов.");
+                    return;
+                }
+                if (!string.IsNullOrWhiteSpace(row.CspCode) && string.IsNullOrWhiteSpace(row.Skin))
+                {
+                    MessageBox.Show(_language == "en" ? "Select a skin before assigning CSP flags." : "Выбери скин перед назначением флагов CSP.");
                     return;
                 }
             }
