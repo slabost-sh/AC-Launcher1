@@ -73,10 +73,7 @@ public sealed class PresetWorkspace
             if (!current.Equals(section, StringComparison.OrdinalIgnoreCase)) continue;
             var equals = lines[i].IndexOf('=');
             if (equals <= 0 || !lines[i][..equals].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
-            var left = lines[i][..(equals + 1)];
-            var oldValue = lines[i][(equals + 1)..];
-            var leading = oldValue.Length - oldValue.TrimStart().Length;
-            lines[i] = left + oldValue[..leading] + value;
+            lines[i] = ReplaceIniValueLine(lines[i], key, value);
             found = true;
             break;
         }
@@ -93,6 +90,21 @@ public sealed class PresetWorkspace
         var result = string.Join(newline, lines);
         if (text.EndsWith("\n", StringComparison.Ordinal) && !result.EndsWith(newline, StringComparison.Ordinal)) result += newline;
         return result;
+    }
+
+    public static string ReplaceIniValueLine(string line, string key, string value)
+    {
+        var equals = line.IndexOf('=');
+        if (equals <= 0 || !line[..equals].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) return line;
+        var left = line[..(equals + 1)];
+        var oldValue = line[(equals + 1)..];
+        var comment = Regex.Match(oldValue, @"\\s+[;#].*$");
+        var valuePart = comment.Success ? oldValue[..comment.Index] : oldValue;
+        var suffix = comment.Success ? oldValue[comment.Index..] : "";
+        var leading = valuePart.Length - valuePart.TrimStart().Length;
+        var trailing = valuePart.Length - valuePart.TrimEnd().Length;
+        var trailingText = trailing > 0 ? valuePart[^trailing..] : "";
+        return left + valuePart[..leading] + value + trailingText + suffix;
     }
 
     public static IReadOnlyList<IniSection> ReadIniSections(string path)
