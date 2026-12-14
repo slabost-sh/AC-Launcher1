@@ -105,6 +105,7 @@ public partial class MainWindow : System.Windows.Window
         }
         LanguageBox.SelectedIndex = _language == "en" ? 1 : 0;
         ApplyPresetEditorLanguage15();
+        LoadKnownDriversFilter();
         _languageReady = true;
     }
 
@@ -648,6 +649,7 @@ public partial class MainWindow : System.Windows.Window
         }
         PresetsList.ItemsSource = null;
         PresetsList.ItemsSource = _presetFolders;
+        LoadKnownDriversFilter();
         var restoredSelection = _presetFolders.FirstOrDefault(x =>
             string.Equals(x.FullPath, previousSelection, StringComparison.OrdinalIgnoreCase));
         if (restoredSelection != null) PresetsList.SelectedItem = restoredSelection;
@@ -744,11 +746,16 @@ public partial class MainWindow : System.Windows.Window
         {
             if (item is not EntryRow row) return false;
             var query = EntrySearchBox.Text.Trim();
-            return query.Length == 0 || row.Model.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            var matchesQuery = query.Length == 0 || row.Model.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 row.Skin.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 row.DriverName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 row.Team.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 row.Guid.Contains(query, StringComparison.OrdinalIgnoreCase);
+            if (!matchesQuery) return false;
+            if (KnownDriverFilterBox.SelectedItem is KnownDriverOption driver)
+                return row.DriverName.Equals(driver.DriverName, StringComparison.OrdinalIgnoreCase) &&
+                    (driver.Guid.Length == 0 || row.Guid.Equals(driver.Guid, StringComparison.OrdinalIgnoreCase));
+            return true;
         };
         EntryGrid.ItemsSource=_entryRowsView;
         PresetDetailsText.Text=$"Папка: {Path.GetFileName(SelectedPresetPath)}\\nИзменения записываются в исходную папку пресета. Перед записью создаётся резервная копия.";
@@ -783,6 +790,37 @@ public partial class MainWindow : System.Windows.Window
     }
     private static string SetIniValue(string text,string section,string key,string value)
         => PresetWorkspace.SetIniValue(text,section,key,value);
+    private void LoadKnownDriversFilter()
+    {
+        if (KnownDriverFilterBox == null) return;
+        var current = KnownDriverFilterBox.SelectedItem as KnownDriverOption;
+        KnownDriverFilterBox.Items.Clear();
+        KnownDriverFilterBox.Items.Add(_language == "en" ? "All drivers" : "Все пилоты");
+        var known = new Dictionary<string, KnownDriverOption>(StringComparer.OrdinalIgnoreCase);
+        foreach (var preset in _presetFolders)
+        {
+            var path = Path.Combine(preset.FullPath, "entry_list.ini");
+            if (!File.Exists(path)) continue;
+            var raw = File.ReadAllText(path);
+            var matches = System.Text.RegularExpressions.Regex.Matches(raw, @"(?ms)^\s*\[CAR_\d+\]\s*(.*?)(?=^\s*\[|\z)");
+            foreach (System.Text.RegularExpressions.Match match in matches)
+            {
+                var driverName = IniBlockValue(match.Groups[1].Value, "DRIVERNAME").Trim();
+                var guid = IniBlockValue(match.Groups[1].Value, "GUID").Trim();
+                if (driverName.Length == 0 && guid.Length == 0) continue;
+                var option = new KnownDriverOption(driverName, guid);
+                known[driverName + "|" + guid] = option;
+            }
+        }
+        foreach (var option in known.Values.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
+            KnownDriverFilterBox.Items.Add(option);
+        KnownDriverFilterBox.SelectedItem = current == null ? KnownDriverFilterBox.Items[0] :
+            KnownDriverFilterBox.Items.OfType<KnownDriverOption>().FirstOrDefault(x =>
+                x.DriverName.Equals(current.DriverName, StringComparison.OrdinalIgnoreCase) &&
+                x.Guid.Equals(current.Guid, StringComparison.OrdinalIgnoreCase)) ?? KnownDriverFilterBox.Items[0];
+    }
+
+    private void KnownDriverFilter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => _entryRowsView?.Refresh();
     private void EntrySearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => _entryRowsView?.Refresh();
     private void AddEntry_Click(object sender,System.Windows.RoutedEventArgs e)=>_entryRows.Add(new EntryRow());
     private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
@@ -1102,6 +1140,12 @@ public class ServerProfile
     public int Laps { get; set; } = 5;
     public string Password { get; set; } = "";
     public List<string> Cars { get; set; } = new();
+}
+
+public sealed record KnownDriverOption(string DriverName, string Guid)
+{
+    public string DisplayName => string.IsNullOrWhiteSpace(DriverName) ? Guid :
+        string.IsNullOrWhiteSpace(Guid) ? DriverName : DriverName + " [" + Guid + "]";
 }
 
 public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} public string SpectatorMode{get;set;}="0"; public string OriginalAiValue{get;set;}=""; public string RawBlock{get;set;}=""; }
