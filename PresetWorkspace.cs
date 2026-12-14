@@ -98,7 +98,7 @@ public sealed class PresetWorkspace
         if (equals <= 0 || !line[..equals].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) return line;
         var left = line[..(equals + 1)];
         var oldValue = line[(equals + 1)..];
-        var comment = Regex.Match(oldValue, @"\\s+[;#].*$");
+        var comment = Regex.Match(oldValue, @"\s+[;#].*$");
         var valuePart = comment.Success ? oldValue[..comment.Index] : oldValue;
         var suffix = comment.Success ? oldValue[comment.Index..] : "";
         var leading = valuePart.Length - valuePart.TrimStart().Length;
