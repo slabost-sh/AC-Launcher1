@@ -27,6 +27,7 @@ public partial class MainWindow : System.Windows.Window
 
     private string _language = "ru";
     private bool _languageReady;
+    private List<PresetFolder> _presetFolders = new();
     private static readonly Dictionary<string, string> EnglishText = new(StringComparer.Ordinal)
     {
         ["AC LAUNCHER • УПРАВЛЕНИЕ СЕРВЕРОМ"] = "ASSETTO CORSA • SERVER MANAGEMENT",
@@ -113,6 +114,7 @@ public partial class MainWindow : System.Windows.Window
         TryAutoDetect();
         LoadProfiles();
         ScanTracks(showMessages: false);
+        RefreshPresets(showMessages: false);
         ApplyLanguage();
     }
 
@@ -588,6 +590,125 @@ public partial class MainWindow : System.Windows.Window
         {
             if (updateButton != null && IsLoaded) updateButton.IsEnabled = true;
         }
+    }
+
+
+    private string? PresetsDirectory
+    {
+        get
+        {
+            var serverRoot = ServerFolderBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(serverRoot))
+            {
+                var direct = Path.Combine(serverRoot, "presets");
+                if (Directory.Exists(direct)) return direct;
+                var nested = Path.Combine(serverRoot, "server", "presets");
+                if (Directory.Exists(nested)) return nested;
+            }
+            if (AcPath != null)
+            {
+                var detected = Path.Combine(AcPath, "server", "presets");
+                if (Directory.Exists(detected)) return detected;
+            }
+            return null;
+        }
+    }
+
+    private void RefreshPresets_Click(object sender, System.Windows.RoutedEventArgs e) => RefreshPresets(showMessages: true);
+
+    private void RefreshPresets(bool showMessages)
+    {
+        var root = PresetsDirectory;
+        PresetsPathText.Text = root ?? "Папка server\\presets не найдена. Укажи путь к Assetto Corsa или Dedicated Server в настройках.";
+        _presetFolders = new List<PresetFolder>();
+        if (root != null)
+        {
+            foreach (var dir in Directory.EnumerateDirectories(root).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+            {
+                var cfg = Path.Combine(dir, "server_cfg.ini");
+                if (!File.Exists(cfg)) continue;
+                var serverName = ReadIniValue(cfg, "SERVER", "NAME");
+                var display = string.IsNullOrWhiteSpace(serverName) ? Path.GetFileName(dir) : serverName;
+                _presetFolders.Add(new PresetFolder
+                {
+                    FolderName = Path.GetFileName(dir) ?? dir,
+                    DisplayName = display == Path.GetFileName(dir) ? display : display + "  [" + Path.GetFileName(dir) + "]",
+                    FullPath = dir,
+                    ServerName = display,
+                    HasEntryList = File.Exists(Path.Combine(dir, "entry_list.ini")),
+                    HasExtraCfg = File.Exists(Path.Combine(dir, "extra_cfg.yml")),
+                    HasCmContent = Directory.Exists(Path.Combine(dir, "cm_content"))
+                });
+            }
+        }
+        PresetsList.ItemsSource = null;
+        PresetsList.ItemsSource = _presetFolders;
+        if (_presetFolders.Count > 0) PresetsList.SelectedIndex = 0;
+        else PresetDetailsText.Text = "Пресеты с server_cfg.ini не найдены.";
+        if (showMessages) Log($"Найдено пресетов: {_presetFolders.Count}.");
+    }
+
+    private static string ReadIniValue(string path, string section, string key)
+    {
+        try
+        {
+            var current = "";
+            foreach (var raw in File.ReadLines(path))
+            {
+                var line = raw.Trim();
+                if (line.StartsWith("[") && line.EndsWith("]"))
+                {
+                    current = line[1..^1].Trim();
+                    continue;
+                }
+                if (!current.Equals(section, StringComparison.OrdinalIgnoreCase)) continue;
+                var eq = line.IndexOf('=');
+                if (eq <= 0 || !line[..eq].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
+                return line[(eq + 1)..].Trim();
+            }
+        }
+        catch { }
+        return "";
+    }
+
+    private void PresetsList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (PresetsList.SelectedItem is not PresetFolder preset) return;
+        var cfg = Path.Combine(preset.FullPath, "server_cfg.ini");
+        var entry = Path.Combine(preset.FullPath, "entry_list.ini");
+        var carCount = 0;
+        if (File.Exists(entry))
+        {
+            try { carCount = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(entry), @"(?m)^\\s*\\[CAR_").Count; }
+            catch { }
+        }
+        var files = Directory.EnumerateFiles(preset.FullPath, "*", SearchOption.TopDirectoryOnly)
+            .Select(Path.GetFileName).Where(n => n != null).OrderBy(n => n).ToArray();
+        PresetDetailsText.Text =
+            $"Отображаемое имя: {preset.ServerName}{Environment.NewLine}" +
+            $"Имя папки: {preset.FolderName}{Environment.NewLine}" +
+            $"Трасса: {ReadIniValue(cfg, "SERVER", "TRACK")}{Environment.NewLine}" +
+            $"Конфигурация: {ReadIniValue(cfg, "SERVER", "CONFIG_TRACK")}{Environment.NewLine}" +
+            $"Слоты: {ReadIniValue(cfg, "SERVER", "MAX_CLIENTS")}{Environment.NewLine}" +
+            $"Модели в CARS: {ReadIniValue(cfg, "SERVER", "CARS")}{Environment.NewLine}" +
+            $"Записей CAR в entry_list.ini: {carCount}{Environment.NewLine}" +
+            $"entry_list.ini: {(preset.HasEntryList ? "есть" : "нет")}{Environment.NewLine}" +
+            $"extra_cfg.yml: {(preset.HasExtraCfg ? "есть" : "нет")}{Environment.NewLine}" +
+            $"cm_content: {(preset.HasCmContent ? "есть" : "нет")}{Environment.NewLine}{Environment.NewLine}" +
+            "Файлы в корне пресета:" + Environment.NewLine + string.Join(Environment.NewLine, files);
+    }
+
+    private void OpenPresetsFolder_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var root = PresetsDirectory;
+        if (root == null) { MessageBox.Show("Папка presets не найдена. Проверь путь в настройках."); return; }
+        Process.Start(new ProcessStartInfo("explorer.exe", root) { UseShellExecute = true });
+    }
+
+    private void OpenSelectedPreset_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (PresetsList.SelectedItem is not PresetFolder preset) return;
+        Process.Start(new ProcessStartInfo("explorer.exe", preset.FullPath) { UseShellExecute = true });
     }
 
     private void SaveSettings_Click(object sender, System.Windows.RoutedEventArgs e) => SaveSettings();
