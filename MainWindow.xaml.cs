@@ -1145,4 +1145,4 @@ public sealed record KnownDriverOption(string DriverName, string Guid)
         string.IsNullOrWhiteSpace(Guid) ? DriverName : DriverName + " [" + Guid + "]";
 }
 
-public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} public string SpectatorMode{get;set;}="0"; public string OriginalAiValue{get;set;}=""; public string RawBlock{get;set;}=""; }
+public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public string AiMode{get;set;}="none"; public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
