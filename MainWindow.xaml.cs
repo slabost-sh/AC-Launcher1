@@ -334,8 +334,10 @@ public partial class MainWindow : System.Windows.Window
             await File.WriteAllBytesAsync(archivePath, archiveBytes);
             var appPath = Environment.ProcessPath ?? Process.GetCurrentProcess().MainModule?.FileName;
             if (string.IsNullOrWhiteSpace(appPath)) throw new InvalidOperationException("Не удалось определить путь к лаунчеру.");
-            var updaterPath = Path.Combine(AppContext.BaseDirectory, "Updater.ps1");
-            if (!File.Exists(updaterPath)) throw new FileNotFoundException("Не найден помощник установки Updater.ps1.", updaterPath);
+            // Загружаем помощник отдельно: он нужен и пользователям предыдущих версий лаунчера.
+            var updaterPath = Path.Combine(updateDir, "Updater.ps1");
+            var updaterUrl = "https://raw.githubusercontent.com/slabost-sh/AC-Launcher1/main/Updater.ps1";
+            await File.WriteAllTextAsync(updaterPath, await UpdateHttp.GetStringAsync(updaterUrl), Encoding.UTF8);
 
             var start = new ProcessStartInfo { FileName = "powershell.exe", UseShellExecute = false, CreateNoWindow = true };
             start.ArgumentList.Add("-NoProfile");
