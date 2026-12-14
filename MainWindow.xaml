@@ -20,6 +20,11 @@
                 <TextBlock Text="ASSETTO CORSA • УПРАВЛЕНИЕ СЕРВЕРОМ" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="ЯЗЫК" VerticalAlignment="Center" Margin="0,0,5,0" Foreground="{StaticResource MutedBrush}"/>
+                <ComboBox x:Name="LanguageBox" Width="112" SelectedIndex="0" SelectionChanged="LanguageBox_SelectionChanged" VerticalContentAlignment="Center" Margin="4">
+                    <ComboBoxItem Content="Русский" Tag="ru"/>
+                    <ComboBoxItem Content="English" Tag="en"/>
+                </ComboBox>
                 <Button Content="ПРОВЕРИТЬ ОБНОВЛЕНИЯ" Click="CheckUpdates_Click"/>
                 <TextBlock x:Name="StatusText" Text="● СЕРВЕР НЕ ЗАПУЩЕН"
                            Foreground="#E6A04B" FontWeight="Bold" VerticalAlignment="Center" FontSize="13" Margin="10,0,0,0"/>
