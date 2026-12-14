@@ -1,0 +1,37 @@
+name: AC Launcher validation
+on:
+  push:
+    branches:
+      - release-1.5-work
+  pull_request:
+    branches:
+      - main
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build WPF app
+        run: dotnet build ACLauncher.csproj -c Release
+      - name: Run preset workspace smoke tests
+        run: dotnet run --project tests/PresetWorkspace.SmokeTests.csproj -c Release
+      - name: Publish self-contained Windows x64
+        run: dotnet publish ACLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Create update archive and SHA256
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "publish/*" -DestinationPath "ACLauncher-win-x64.zip" -Force
+          $hash = (Get-FileHash "ACLauncher-win-x64.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash.Length -ne 64) { throw "Invalid SHA256 digest" }
+          "$hash  ACLauncher-win-x64.zip" | Set-Content -NoNewline -Encoding ascii "ACLauncher-win-x64.zip.sha256"
+      - name: Upload Windows x64 package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ACLauncher-win-x64
+          path: |
+            ACLauncher-win-x64.zip
+            ACLauncher-win-x64.zip.sha256
+          retention-days: 14

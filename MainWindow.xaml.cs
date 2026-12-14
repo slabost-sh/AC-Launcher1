@@ -6,9 +6,11 @@ using System.Text;
 using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Windows.Data;
 using MessageBox = System.Windows.MessageBox;
 using MessageBoxButton = System.Windows.MessageBoxButton;
 using MessageBoxResult = System.Windows.MessageBoxResult;
+using MessageBoxImage = System.Windows.MessageBoxImage;
 
 namespace ACLauncher;
 
@@ -25,6 +27,8 @@ public partial class MainWindow : System.Windows.Window
     private string? _activeProfileId;
     private bool _profilesReady;
 
+    public string[] AiModeOptions { get; } = { "none", "auto", "fixed" };
+
     private string _language = "ru";
     private bool _languageReady;
     private List<PresetFolder> _presetFolders = new();
@@ -34,6 +38,9 @@ public partial class MainWindow : System.Windows.Window
         ["ПРОВЕРИТЬ ОБНОВЛЕНИЯ"] = "CHECK FOR UPDATES",
         ["● СЕРВЕР НЕ ЗАПУЩЕН"] = "● SERVER STOPPED",
         ["Обзор"] = "Overview", ["Настройка гонки"] = "Race setup", ["Настройки"] = "Settings",
+        ["ОСНОВНОЕ"] = "MAIN", ["СПИСОК УЧАСТНИКОВ"] = "ENTRY LIST",
+        ["ПРАВИЛА"] = "RULES", ["УСЛОВИЯ"] = "CONDITIONS", ["СЕССИИ"] = "SESSIONS",
+        ["ДОПОЛНИТЕЛЬНО"] = "ADVANCED", ["ДЕТАЛИ"] = "DETAILS",
         ["ИГРА"] = "GAME", ["Установка Steam"] = "Steam installation", ["ХОСТИНГ"] = "HOSTING",
         ["Этот компьютер"] = "This PC", ["Хост + игрок"] = "Host + player",
         ["СТАРТОВАЯ СЕТКА"] = "STARTING GRID", ["Смешанный класс машин"] = "Mixed car classes",
@@ -59,9 +66,32 @@ public partial class MainWindow : System.Windows.Window
         ["Папка Dedicated Server (содержит acServer.exe и cfg)"] = "Dedicated Server folder (contains acServer.exe and cfg)",
         ["СОХРАНИТЬ НАСТРОЙКИ"] = "SAVE SETTINGS",
         ["Перед заменой INI-файлов создаются резервные копии. Сначала проверяйте конфигурацию на копии папки сервера. Проверьте ID трассы и конфигурации, число пит-боксов, порты и наличие выбранных машин."] = "INI files are backed up before replacement. Test on a copy of the server folder first. Check track/layout IDs, pit-box count, ports and selected cars.",
-        ["Версия 1.2.3"] = "Version 1.2.4",
+        ["Версия 1.5.0"] = "Version 1.5.0",
+        ["AC LAUNCHER • WPF • AI TRAFFIC: ASSETTOSERVER"] = "AC LAUNCHER • WPF • AI TRAFFIC: ASSETTOSERVER",
         ["ЯЗЫК"] = "LANGUAGE",
-        ["ВАЖНО ОБ AI: стандартный Kunos Dedicated Server не добавляет ИИ-соперников в мультиплеерную сетку. Интеграция AI будет отдельным экспериментальным модулем. Эта версия создаёт только слоты для людей."] = "AI NOTE: the standard Kunos Dedicated Server does not add AI opponents to a multiplayer grid. AI integration will be a separate experimental module. This version creates human-player slots only."
+        ["＋ СОЗДАТЬ"] = "＋ CREATE", ["КОПИЯ"] = "DUPLICATE",
+        ["РЕЗЕРВНАЯ КОПИЯ"] = "BACK UP", ["ВОССТАНОВИТЬ"] = "RESTORE",
+        ["ОБНОВИТЬ СПИСОК"] = "REFRESH LIST", ["ОТКРЫТЬ ПАПКУ"] = "OPEN FOLDER",
+        ["ОТКРЫТЬ ПАПКУ PRESETS"] = "OPEN PRESETS FOLDER",
+        ["＋ ДОБАВИТЬ ПАРАМЕТР"] = "＋ ADD SETTING",
+        ["СЛУЧАЙНЫЕ СКИНЫ"] = "RANDOM SKINS",
+        ["Выбрать случайный скин для каждой машины из установленного серверного контента"] = "Pick a random skin for each car from the installed server content",
+        ["ACA3: teleport; ABAH: color change; ADAn: both"] = "ACA3: телепортация; ABAH: смена цвета; ADAn: оба параметра",
+        ["ПЕРЕЧИТАТЬ"] = "RELOAD", ["СОХРАНИТЬ RULES"] = "SAVE RULES",
+        ["СОХРАНИТЬ CONDITIONS"] = "SAVE CONDITIONS", ["СОХРАНИТЬ SESSIONS"] = "SAVE SESSIONS",
+        ["СОХРАНИТЬ ADVANCED"] = "SAVE ADVANCED", ["СОХРАНИТЬ DETAILS"] = "SAVE DETAILS",
+        ["СОХРАНИТЬ extra_cfg.yml"] = "SAVE extra_cfg.yml",
+        ["СОХРАНИТЬ csp_extra_options.ini"] = "SAVE csp_extra_options.ini",
+        ["СОХРАНИТЬ data_track_params.ini"] = "SAVE data_track_params.ini",
+        ["ВОССТАНОВИТЬ ФАЙЛ"] = "RESTORE FILE",
+        ["КОПИРОВАТЬ МАШИНУ"] = "CLONE CAR", ["УДАЛИТЬ ВСЕ"] = "DELETE ALL",
+        ["＋ МАШИНА"] = "＋ ADD CAR", ["СОХРАНИТЬ ENTRY LIST"] = "SAVE ENTRY LIST",
+        ["Фильтр по модели, скину, пилоту, команде или GUID"] = "Filter by car, skin, driver, team or GUID",
+        ["Фильтр по пилотам из всех локальных пресетов"] = "Filter by drivers found in all local presets",
+        ["AI=auto и AI=fixed работают только на AssettoServer при включённом EnableAi в extra_cfg.yml. Стандартный Kunos Dedicated Server не запускает AI-соперников."] = "AI=auto and AI=fixed only work on AssettoServer with EnableAi set in extra_cfg.yml. The stock Kunos Dedicated Server does not run AI opponents.",
+        ["РАЗДЕЛ"] = "SECTION", ["КЛЮЧ"] = "KEY", ["ЗНАЧЕНИЕ"] = "VALUE",
+        ["cm_content • JSON содержимого пресета (только просмотр)"] = "cm_content • preset content JSON (read-only)",
+        ["ВАЖНО ОБ AI: стандартный Kunos Dedicated Server не запускает ИИ-соперников. Значения AI=auto и AI=fixed работают только при поддержке AssettoServer и включённом AI Traffic в extra_cfg.yml."] = "AI NOTE: the stock Kunos Dedicated Server does not run AI opponents. AI=auto and AI=fixed require AssettoServer support and AI Traffic enabled in extra_cfg.yml."
     };
 
     private static string Localize(string text, string language)
@@ -85,6 +115,8 @@ public partial class MainWindow : System.Windows.Window
                 fe.ToolTip = Localize(tip, _language);
         }
         LanguageBox.SelectedIndex = _language == "en" ? 1 : 0;
+        ApplyPresetEditorLanguage15();
+        LoadKnownDriversFilter();
         _languageReady = true;
     }
 
@@ -109,12 +141,16 @@ public partial class MainWindow : System.Windows.Window
     public MainWindow()
     {
         InitializeComponent();
+        if (EntryGrid.Columns.OfType<System.Windows.Controls.DataGridComboBoxColumn>().FirstOrDefault() is { } aiModeColumn)
+            aiModeColumn.ItemsSource = AiModeOptions;
         Directory.CreateDirectory(_dataDir);
         LoadSettings();
         TryAutoDetect();
         LoadProfiles();
         ScanTracks(showMessages: false);
         RefreshPresets(showMessages: false);
+        InitializePresetEditor15();
+        OnPresetSelected15();
         ApplyLanguage();
     }
 
@@ -594,31 +630,13 @@ public partial class MainWindow : System.Windows.Window
     }
 
 
-    private string? PresetsDirectory
-    {
-        get
-        {
-            var serverRoot = ServerFolderBox.Text.Trim();
-            if (!string.IsNullOrWhiteSpace(serverRoot))
-            {
-                var direct = Path.Combine(serverRoot, "presets");
-                if (Directory.Exists(direct)) return direct;
-                var nested = Path.Combine(serverRoot, "server", "presets");
-                if (Directory.Exists(nested)) return nested;
-            }
-            if (AcPath != null)
-            {
-                var detected = Path.Combine(AcPath, "server", "presets");
-                if (Directory.Exists(detected)) return detected;
-            }
-            return null;
-        }
-    }
+    private string? PresetsDirectory => PresetWorkspace.FindPresetsDirectory(ServerFolderBox.Text.Trim(), AcPath);
 
     private void RefreshPresets_Click(object sender, System.Windows.RoutedEventArgs e) => RefreshPresets(showMessages: true);
 
     private void RefreshPresets(bool showMessages)
     {
+        var previousSelection = SelectedPresetPath;
         var root = PresetsDirectory;
         PresetsPathText.Text = root ?? "Папка server\\presets не найдена. Укажи путь к Assetto Corsa или Dedicated Server в настройках.";
         _presetFolders = new List<PresetFolder>();
@@ -644,38 +662,26 @@ public partial class MainWindow : System.Windows.Window
         }
         PresetsList.ItemsSource = null;
         PresetsList.ItemsSource = _presetFolders;
-        if (_presetFolders.Count > 0) PresetsList.SelectedIndex = 0;
+        LoadKnownDriversFilter();
+        var restoredSelection = _presetFolders.FirstOrDefault(x =>
+            string.Equals(x.FullPath, previousSelection, StringComparison.OrdinalIgnoreCase));
+        if (restoredSelection != null) PresetsList.SelectedItem = restoredSelection;
+        else if (_presetFolders.Count > 0) PresetsList.SelectedIndex = 0;
         else PresetDetailsText.Text = "Пресеты с server_cfg.ini не найдены.";
         if (showMessages) Log($"Найдено пресетов: {_presetFolders.Count}.");
     }
 
     private static string ReadIniValue(string path, string section, string key)
     {
-        try
-        {
-            var current = "";
-            foreach (var raw in File.ReadLines(path))
-            {
-                var line = raw.Trim();
-                if (line.StartsWith("[") && line.EndsWith("]"))
-                {
-                    current = line[1..^1].Trim();
-                    continue;
-                }
-                if (!current.Equals(section, StringComparison.OrdinalIgnoreCase)) continue;
-                var eq = line.IndexOf('=');
-                if (eq <= 0 || !line[..eq].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
-                return line[(eq + 1)..].Trim();
-            }
-        }
-        catch { }
-        return "";
+        try { return PresetWorkspace.ReadIniValue(path, section, key); }
+        catch { return ""; }
     }
 
     private void PresetsList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (PresetsList.SelectedItem is not PresetFolder preset) return;
         LoadPresetEditor();
+        OnPresetSelected15();
         var cfg = Path.Combine(preset.FullPath, "server_cfg.ini");
         var entry = Path.Combine(preset.FullPath, "entry_list.ini");
         var carCount = 0;
@@ -702,6 +708,9 @@ public partial class MainWindow : System.Windows.Window
 
 
     private readonly System.Collections.ObjectModel.ObservableCollection<EntryRow> _entryRows = new();
+    private System.ComponentModel.ICollectionView? _entryRowsView;
+    private (string Path, string Hash)? _mainPresetSnapshot15;
+    private (string Path, string Hash)? _entryPresetSnapshot15;
     private string? SelectedPresetPath => (PresetsList.SelectedItem as PresetFolder)?.FullPath;
     private string? SelectedPresetCfg => SelectedPresetPath == null ? null : Path.Combine(SelectedPresetPath, "server_cfg.ini");
 
@@ -714,9 +723,15 @@ public partial class MainWindow : System.Windows.Window
         EditTrackConfig.Text=ReadIniValue(path,"SERVER","CONFIG_TRACK");
         EditCars.Text=ReadIniValue(path,"SERVER","CARS");
         EditMaxClients.Text=ReadIniValue(path,"SERVER","MAX_CLIENTS");
+        EditUdpPort.Text=ReadIniValue(path,"SERVER","UDP_PORT");
+        EditTcpPort.Text=ReadIniValue(path,"SERVER","TCP_PORT");
+        EditHttpPort.Text=ReadIniValue(path,"SERVER","HTTP_PORT");
         EditPassword.Text=ReadIniValue(path,"SERVER","PASSWORD");
+        _mainPresetSnapshot15 = (Path.GetFullPath(path), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
         _entryRows.Clear();
         var entry=Path.Combine(SelectedPresetPath!,"entry_list.ini");
+        _entryPresetSnapshot15 = (Path.GetFullPath(entry), File.Exists(entry)
+            ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(entry))) : "<missing>");
         if(File.Exists(entry))
         {
             var raw=File.ReadAllText(entry);
@@ -724,10 +739,31 @@ public partial class MainWindow : System.Windows.Window
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase)});
+                var skinField = V("SKIN");
+                var skinSeparator = skinField.IndexOf('/');
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=skinSeparator >= 0 ? skinField[..skinSeparator] : skinField,
+                    CspCode=skinSeparator >= 0 ? skinField[(skinSeparator+1)..] : "",
+                    DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),
+                    AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI").Trim().ToLowerInvariant(),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
             }
         }
-        EntryGrid.ItemsSource=_entryRows;
+        _entryRowsView = CollectionViewSource.GetDefaultView(_entryRows);
+        _entryRowsView.Filter = item =>
+        {
+            if (item is not EntryRow row) return false;
+            var query = EntrySearchBox.Text.Trim();
+            var matchesQuery = query.Length == 0 || row.Model.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Skin.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.DriverName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Team.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Guid.Contains(query, StringComparison.OrdinalIgnoreCase);
+            if (!matchesQuery) return false;
+            if (KnownDriverFilterBox.SelectedItem is KnownDriverOption driver)
+                return row.DriverName.Equals(driver.DriverName, StringComparison.OrdinalIgnoreCase) &&
+                    (driver.Guid.Length == 0 || row.Guid.Equals(driver.Guid, StringComparison.OrdinalIgnoreCase));
+            return true;
+        };
+        EntryGrid.ItemsSource=_entryRowsView;
         PresetDetailsText.Text=$"Папка: {Path.GetFileName(SelectedPresetPath)}\\nИзменения записываются в исходную папку пресета. Перед записью создаётся резервная копия.";
         LoadTrackPreview();
     }
@@ -747,37 +783,417 @@ public partial class MainWindow : System.Windows.Window
     }
     private void BackupPresetFile(string path)
     {
-        var folder=Path.Combine(SelectedPresetPath!,"backups");Directory.CreateDirectory(folder);
-        File.Copy(path,Path.Combine(folder,Path.GetFileName(path)+"."+DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")+".bak"),false);
+        if (SelectedPresetPath == null) throw new InvalidOperationException("Пресет не выбран.");
+        _workspace.BackupPreset(SelectedPresetPath);
     }
     private void SaveMainPreset_Click(object sender,System.Windows.RoutedEventArgs e)
     {
         var path=SelectedPresetCfg;if(path==null||!File.Exists(path)){MessageBox.Show("Сначала выбери пресет.");return;}
         if(!int.TryParse(EditMaxClients.Text,out var n)||n<1||n>128){MessageBox.Show("Максимум игроков: число от 1 до 128.");return;}
-        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
+        var currentHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+        if (_mainPresetSnapshot15 is { } snapshot && string.Equals(snapshot.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(snapshot.Hash, currentHash, StringComparison.Ordinal))
+        {
+            var answer = MessageBox.Show(_language == "en"
+                ? "server_cfg.ini changed outside the launcher after it was loaded. Reload MAIN instead of overwriting those changes?"
+                : "server_cfg.ini изменился вне лаунчера после загрузки. Перечитать MAIN вместо перезаписи этих изменений?",
+                _language == "en" ? "External changes detected" : "Обнаружены внешние изменения",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes);
+            if (answer == MessageBoxResult.Yes) { LoadPresetEditor(); return; }
+        }
+        foreach(var portText in new[]{EditUdpPort.Text,EditTcpPort.Text,EditHttpPort.Text})
+            if(!string.IsNullOrWhiteSpace(portText)&&(!int.TryParse(portText,out var port)||port<1||port>65535)){MessageBox.Show("Порты должны быть числами от 1 до 65535.");return;}
+        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));_mainPresetSnapshot15=(Path.GetFullPath(path),Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
     }
     private static string SetIniValue(string text,string section,string key,string value)
+        => PresetWorkspace.SetIniValue(text,section,key,value);
+    private void LoadKnownDriversFilter()
     {
-        var lines=text.Replace("\r\n","\n").Split('\n').ToList();var current="";var found=false;
-        for(int i=0;i<lines.Count;i++){var s=lines[i].Trim();if(s.StartsWith("[")&&s.EndsWith("]")){current=s[1..^1].Trim();continue;}if(current.Equals(section,StringComparison.OrdinalIgnoreCase)){var p=lines[i].IndexOf('=');if(p>0&&lines[i][..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase)){lines[i]=lines[i][..(p+1)]+value;found=true;break;}}}
-        if(!found){var idx=lines.FindIndex(l=>l.Trim().Equals("["+section+"]",StringComparison.OrdinalIgnoreCase));if(idx<0){lines.Add("["+section+"]");idx=lines.Count-1;}var at=idx+1;while(at<lines.Count&&!lines[at].TrimStart().StartsWith("["))at++;lines.Insert(at,key+"="+value);}
-        return string.Join(Environment.NewLine,lines);
+        if (KnownDriverFilterBox == null) return;
+        var current = KnownDriverFilterBox.SelectedItem as KnownDriverOption;
+        KnownDriverFilterBox.Items.Clear();
+        KnownDriverFilterBox.Items.Add(_language == "en" ? "All drivers" : "Все пилоты");
+        var known = new Dictionary<string, KnownDriverOption>(StringComparer.OrdinalIgnoreCase);
+        foreach (var preset in _presetFolders)
+        {
+            var path = Path.Combine(preset.FullPath, "entry_list.ini");
+            if (!File.Exists(path)) continue;
+            var raw = File.ReadAllText(path);
+            var matches = System.Text.RegularExpressions.Regex.Matches(raw, @"(?ms)^\s*\[CAR_\d+\]\s*(.*?)(?=^\s*\[|\z)");
+            foreach (System.Text.RegularExpressions.Match match in matches)
+            {
+                var driverName = IniBlockValue(match.Groups[1].Value, "DRIVERNAME").Trim();
+                var guid = IniBlockValue(match.Groups[1].Value, "GUID").Trim();
+                if (driverName.Length == 0 && guid.Length == 0) continue;
+                var option = new KnownDriverOption(driverName, guid);
+                known[driverName + "|" + guid] = option;
+            }
+        }
+        foreach (var option in known.Values.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
+            KnownDriverFilterBox.Items.Add(option);
+        KnownDriverFilterBox.SelectedItem = current == null ? KnownDriverFilterBox.Items[0] :
+            KnownDriverFilterBox.Items.OfType<KnownDriverOption>().FirstOrDefault(x =>
+                x.DriverName.Equals(current.DriverName, StringComparison.OrdinalIgnoreCase) &&
+                x.Guid.Equals(current.Guid, StringComparison.OrdinalIgnoreCase)) ?? KnownDriverFilterBox.Items[0];
     }
+
+    private void KnownDriverFilter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => _entryRowsView?.Refresh();
+    private void EntrySearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => _entryRowsView?.Refresh();
     private void AddEntry_Click(object sender,System.Windows.RoutedEventArgs e)=>_entryRows.Add(new EntryRow());
+    private void RandomizeSkins_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverCars = Path.Combine(serverRoot, "content", "cars");
+        var clientCars = AcPath == null ? "" : Path.Combine(AcPath, "content", "cars");
+        var carsRoot = Directory.Exists(serverCars) ? serverCars : clientCars;
+        if (!Directory.Exists(carsRoot))
+        {
+            MessageBox.Show(_language == "en" ? "Could not find a cars content folder in the server or client installation." : "Не найдена папка content/cars ни у сервера, ни у клиентской установки.");
+            return;
+        }
+        EntryGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell, true);
+        EntryGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true);
+        var safeCarsRoot = Path.GetFullPath(carsRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var changed = 0;
+        foreach (var row in _entryRows)
+        {
+            if (string.IsNullOrWhiteSpace(row.Model) || !string.Equals(Path.GetFileName(row.Model), row.Model, StringComparison.Ordinal)) continue;
+            var carPath = Path.GetFullPath(Path.Combine(carsRoot, row.Model));
+            if (!carPath.StartsWith(safeCarsRoot, StringComparison.OrdinalIgnoreCase)) continue;
+            var skinsPath = Path.Combine(carPath, "skins");
+            if (!Directory.Exists(skinsPath)) continue;
+            var skins = Directory.GetDirectories(skinsPath).Select(Path.GetFileName)
+                .Where(x => !string.IsNullOrWhiteSpace(x)).Cast<string>().ToArray();
+            if (skins.Length == 0) continue;
+            row.Skin = skins[Random.Shared.Next(skins.Length)];
+            changed++;
+        }
+        EntryGrid.Items.Refresh();
+        MessageBox.Show(_language == "en"
+            ? $"Random skins selected for {changed} of {_entryRows.Count} entries. Save ENTRY LIST to write them to the preset."
+            : $"Случайные скины выбраны для {changed} из {_entryRows.Count} записей. Нажми «СОХРАНИТЬ ENTRY LIST», чтобы записать их в пресет.");
+    }
     private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
+    private void CloneEntry_Click(object sender,System.Windows.RoutedEventArgs e)
+    {
+        if(EntryGrid.SelectedItem is not EntryRow r){MessageBox.Show("Выбери машину для копирования.");return;}
+        var copy=new EntryRow{Model=r.Model,Skin=r.Skin,CspCode=r.CspCode,DriverName=r.DriverName,Team=r.Team,Guid="",Ballast=r.Ballast,Restrictor=r.Restrictor,AiMode=r.AiMode,SpectatorMode=r.SpectatorMode};
+        _entryRows.Insert(_entryRows.IndexOf(r)+1,copy);
+        EntryGrid.SelectedItem=copy;
+    }
+    private void ClearEntries_Click(object sender,System.Windows.RoutedEventArgs e)
+    {
+        if(MessageBox.Show("Удалить все машины из entry_list.ini?","Очистить список",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        _entryRows.Clear();
+    }
     private void SaveEntryList_Click(object sender,System.Windows.RoutedEventArgs e)
     {
-        if(SelectedPresetPath==null)return;var path=Path.Combine(SelectedPresetPath,"entry_list.ini");
-        try{if(File.Exists(path))BackupPresetFile(path);var b=new StringBuilder();for(int i=0;i<_entryRows.Count;i++){var r=_entryRows[i];b.AppendLine($"[CAR_{i}]");b.AppendLine("MODEL="+r.Model);b.AppendLine("SKIN="+r.Skin);b.AppendLine("SPECTATOR_MODE=0");b.AppendLine("DRIVERNAME="+r.DriverName);b.AppendLine("TEAM="+r.Team);b.AppendLine("GUID="+r.Guid);b.AppendLine("BALLAST="+(r.Ballast==""?"0":r.Ballast));b.AppendLine("RESTRICTOR="+(r.Restrictor==""?"0":r.Restrictor));b.AppendLine("AI="+(r.Ai?"1":"0"));b.AppendLine();}File.WriteAllText(path,b.ToString(),new UTF8Encoding(false));Log("Сохранён entry_list.ini выбранного пресета.");MessageBox.Show("Список машин сохранён.");}catch(Exception ex){MessageBox.Show("Ошибка записи: "+ex.Message);}
+        if(SelectedPresetPath==null)return;
+        var path=Path.Combine(SelectedPresetPath,"entry_list.ini");
+        try
+        {
+            var currentEntryHash = File.Exists(path) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) : "<missing>";
+            if (_entryPresetSnapshot15 is { } entrySnapshot && string.Equals(entrySnapshot.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(entrySnapshot.Hash, currentEntryHash, StringComparison.Ordinal))
+            {
+                var answer = MessageBox.Show(_language == "en"
+                    ? "entry_list.ini changed outside the launcher after it was loaded. Reload the entry list instead of overwriting those changes?"
+                    : "entry_list.ini изменился вне лаунчера после загрузки. Перечитать список участников вместо перезаписи этих изменений?",
+                    _language == "en" ? "External changes detected" : "Обнаружены внешние изменения",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes);
+                if (answer == MessageBoxResult.Yes) { LoadPresetEditor(); return; }
+            }
+            foreach (var row in _entryRows)
+            {
+                if (string.IsNullOrWhiteSpace(row.Model))
+                {
+                    MessageBox.Show(_language == "en" ? "Every entry must have a car MODEL." : "У каждой записи должна быть указана MODEL автомобиля.");
+                    return;
+                }
+                if (!int.TryParse(string.IsNullOrWhiteSpace(row.Ballast) ? "0" : row.Ballast, out var ballast) || ballast < 0 ||
+                    !int.TryParse(string.IsNullOrWhiteSpace(row.Restrictor) ? "0" : row.Restrictor, out var restrictor) || restrictor < 0)
+                {
+                    MessageBox.Show(_language == "en" ? "BALLAST and RESTRICTOR must be non-negative whole numbers." : "BALLAST и RESTRICTOR должны быть целыми неотрицательными числами.");
+                    return;
+                }
+                if (!new[] { "none", "auto", "fixed" }.Contains((row.AiMode ?? "none").Trim(), StringComparer.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(_language == "en" ? "AI mode must be none, auto or fixed." : "Режим AI должен быть none, auto или fixed.");
+                    return;
+                }
+                if ((row.CspCode ?? "").Contains('/') || (row.CspCode ?? "").Any(char.IsWhiteSpace))
+                {
+                    MessageBox.Show(_language == "en" ? "CSP code must be entered without slashes or spaces." : "Код CSP нужно вводить без слешей и пробелов.");
+                    return;
+                }
+                if (!string.IsNullOrWhiteSpace(row.CspCode) && string.IsNullOrWhiteSpace(row.Skin))
+                {
+                    MessageBox.Show(_language == "en" ? "Select a skin before assigning CSP flags." : "Выбери скин перед назначением флагов CSP.");
+                    return;
+                }
+            }
+            var original=File.Exists(path)?File.ReadAllText(path):"";
+            var matches=System.Text.RegularExpressions.Regex.Matches(original,@"(?ms)^\s*\[CAR_\d+\]\s*.*?(?=^\s*\[|\z)");
+            var blocks=new List<string>();
+            for(var i=0;i<_entryRows.Count;i++)
+            {
+                var row=_entryRows[i];
+                var block=i<matches.Count?matches[i].Value:"[CAR_"+i+"]"+Environment.NewLine;
+                block=System.Text.RegularExpressions.Regex.Replace(block,@"(?m)^\s*\[CAR_\d+\]\s*$","[CAR_"+i+"]");
+                block=SetEntryValue15(block,"MODEL",row.Model);
+                block=SetEntryValue15(block,"SKIN",string.IsNullOrWhiteSpace(row.CspCode) ? row.Skin : row.Skin.Trim()+"/"+row.CspCode.Trim());
+                block=SetEntryValue15(block,"DRIVERNAME",row.DriverName);
+                block=SetEntryValue15(block,"TEAM",row.Team);
+                block=SetEntryValue15(block,"GUID",row.Guid);
+                block=SetEntryValue15(block,"BALLAST",string.IsNullOrWhiteSpace(row.Ballast)?"0":row.Ballast);
+                block=SetEntryValue15(block,"RESTRICTOR",string.IsNullOrWhiteSpace(row.Restrictor)?"0":row.Restrictor);
+                var hasAiMode=System.Text.RegularExpressions.Regex.IsMatch(block,@"(?im)^\s*AI\s*=");
+                if(hasAiMode||!string.Equals(row.AiMode,"none",StringComparison.OrdinalIgnoreCase))
+                    block=SetEntryValue15(block,"AI",string.IsNullOrWhiteSpace(row.AiMode)?"none":row.AiMode.Trim());
+                block=SetEntryValue15(block,"SPECTATOR_MODE",string.IsNullOrWhiteSpace(row.SpectatorMode)?"0":row.SpectatorMode);
+                if(!block.EndsWith(Environment.NewLine,StringComparison.Ordinal))block+=Environment.NewLine;
+                blocks.Add(block);
+            }
+            var output=new StringBuilder();var cursor=0;
+            for(var i=0;i<matches.Count;i++)
+            {
+                var m=matches[i];
+                output.Append(original,cursor,m.Index-cursor);
+                if(i<blocks.Count)output.Append(blocks[i]);
+                cursor=m.Index+m.Length;
+            }
+            output.Append(original,cursor,original.Length-cursor);
+            if(blocks.Count>matches.Count)
+            {
+                if(output.Length>0&&!output.ToString().EndsWith(Environment.NewLine,StringComparison.Ordinal))output.AppendLine();
+                for(var i=matches.Count;i<blocks.Count;i++)output.AppendLine(blocks[i]);
+            }
+            _workspace.BackupPreset(SelectedPresetPath);
+            File.WriteAllText(path,output.ToString(),new UTF8Encoding(false));
+            _entryPresetSnapshot15 = (Path.GetFullPath(path), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
+            Log("Сохранён entry_list.ini выбранного пресета с сохранением неизвестных полей.");
+            MessageBox.Show("Список машин сохранён. Неизвестные параметры и комментарии исходных CAR-секций сохранены.");
+            LoadPresetEditor();
+        }
+        catch(Exception ex){MessageBox.Show("Ошибка записи: "+ex.Message);}
+    }
+    private static string SetEntryValue15(string block,string key,string value)
+    {
+        var lines=block.Replace("\r\n","\n").Split('\n').ToList();
+        var found=false;
+        for(var i=0;i<lines.Count;i++)
+        {
+            var eq=lines[i].IndexOf('=');
+            if(eq<=0||!lines[i][..eq].Trim().Equals(key,StringComparison.OrdinalIgnoreCase))continue;
+            lines[i]=PresetWorkspace.ReplaceIniValueLine(lines[i],key,value);found=true;break;
+        }
+        if(!found)
+        {
+            var at=lines.Count;
+            while(at>0&&lines[at-1].Length==0)at--;
+            lines.Insert(at,key+"="+value);
+        }
+        return string.Join(Environment.NewLine,lines);
+    }
+    private List<string> GetPresetLaunchWarnings(string presetPath)
+    {
+        var warnings = new List<string>();
+        string T(string ru, string en) => _language == "en" ? en : ru;
+        var configPath = Path.Combine(presetPath, "server_cfg.ini");
+        var track = ReadIniValue(configPath, "SERVER", "TRACK").Trim();
+        var layout = ReadIniValue(configPath, "SERVER", "CONFIG_TRACK").Trim();
+        var maxClients = ReadIniValue(configPath, "SERVER", "MAX_CLIENTS").Trim();
+        if (!int.TryParse(maxClients, out var slots) || slots < 1 || slots > 128)
+            warnings.Add(T("MAX_CLIENTS должен быть числом от 1 до 128.", "MAX_CLIENTS must be a number from 1 to 128."));
+        foreach (var key in new[] { "UDP_PORT", "TCP_PORT", "HTTP_PORT" })
+        {
+            var value = ReadIniValue(configPath, "SERVER", key).Trim();
+            if (!int.TryParse(value, out var port) || port < 1 || port > 65535)
+                warnings.Add(T(key + " не задан или находится вне диапазона 1–65535.", key + " is missing or outside the range 1–65535."));
+        }
+        var allowedCars = ReadIniValue(configPath, "SERVER", "CARS")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (allowedCars.Count == 0) warnings.Add(T("В SERVER/CARS не указаны разрешённые модели машин.", "No allowed car models are listed in SERVER/CARS."));
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverContent = Path.Combine(serverRoot, "content");
+        var acPath = AcPath;
+        var clientContent = string.IsNullOrWhiteSpace(acPath) ? "" : Path.Combine(acPath, "content");
+        // Prefer the Dedicated Server's own content tree: the client installation can
+        // contain cars/tracks that are not actually installed for the server.
+        var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
+        if (Directory.Exists(contentRoot))
+        {
+            var tracksRoot = Path.Combine(contentRoot, "tracks");
+            if (track.Length == 0 || !Directory.Exists(Path.Combine(tracksRoot, track)))
+                warnings.Add(T("Трасса «" + (track.Length == 0 ? "(пусто)" : track) + "» не найдена в контенте сервера.", "Track '" + (track.Length == 0 ? "(empty)" : track) + "' was not found in the server content."));
+            else if (layout.Length > 0 && !Directory.Exists(Path.Combine(tracksRoot, track, "configs", layout)))
+                warnings.Add(T("Конфигурация трассы «" + layout + "» не найдена в папке трассы.", "Track layout '" + layout + "' was not found in the track folder."));
+            var carsRoot = Path.Combine(contentRoot, "cars");
+            foreach (var car in allowedCars.Where(name => !Directory.Exists(Path.Combine(carsRoot, name))))
+                warnings.Add(T("Разрешённая машина «" + car + "» не установлена в контенте сервера.", "Allowed car '" + car + "' is not installed in the server content."));
+        }
+        else
+            warnings.Add(T("Не найдена папка content сервера или игры; наличие трассы и машин проверить нельзя.", "Could not find the server or game content folder; track and car installation cannot be verified."));
+        var entryPath = Path.Combine(presetPath, "entry_list.ini");
+        if (File.Exists(entryPath))
+        {
+            var raw = File.ReadAllText(entryPath);
+            var matches = System.Text.RegularExpressions.Regex.Matches(raw, @"(?ms)^\s*\[CAR_\d+\]\s*(.*?)(?=^\s*\[|\z)");
+            var requiresAssettoServerAi = false;
+            foreach (System.Text.RegularExpressions.Match match in matches)
+            {
+                var block = match.Groups[1].Value;
+                var model = IniBlockValue(block, "MODEL").Trim();
+                if (model.Length == 0) warnings.Add(T("В одной из записей ENTRY LIST не указана MODEL.", "An ENTRY LIST entry has no MODEL value."));
+                else if (allowedCars.Count > 0 && !allowedCars.Contains(model))
+                    warnings.Add(T("Машина «" + model + "» из ENTRY LIST отсутствует в SERVER/CARS.", "Car '" + model + "' in ENTRY LIST is missing from SERVER/CARS."));
+                if (Directory.Exists(contentRoot) && model.Length > 0 &&
+                    !Directory.Exists(Path.Combine(contentRoot, "cars", model)))
+                    warnings.Add(T("Машина «" + model + "» из ENTRY LIST не установлена в контенте сервера.", "Car '" + model + "' from ENTRY LIST is not installed in the server content."));
+                var aiMode = IniBlockValue(block, "AI").Trim();
+                if (aiMode.Length > 0 && !new[] { "none", "auto", "fixed" }.Contains(aiMode, StringComparer.OrdinalIgnoreCase))
+                    warnings.Add(T("Неизвестный режим AI «" + aiMode + "». Допустимые значения AssettoServer: none, auto, fixed.",
+                        "Unknown AI mode '" + aiMode + "'. AssettoServer values are none, auto and fixed."));
+                if (aiMode.Equals("auto", StringComparison.OrdinalIgnoreCase) || aiMode.Equals("fixed", StringComparison.OrdinalIgnoreCase))
+                    requiresAssettoServerAi = true;
+            }
+            if (requiresAssettoServerAi)
+            {
+                var extraCfg = Path.Combine(presetPath, "extra_cfg.yml");
+                var aiEnabled = File.Exists(extraCfg) &&
+                    System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(extraCfg),
+                        @"(?im)^\s*EnableAi\s*:\s*true\s*(?:#.*)?$");
+                if (!aiEnabled)
+                    warnings.Add(T("Для AI=auto/fixed требуется AssettoServer и EnableAi: true в extra_cfg.yml.",
+                        "AI=auto/fixed require AssettoServer and EnableAi: true in extra_cfg.yml."));
+            }
+        }
+        return warnings.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+    private static void PruneServerCfgBackups(string cfgDirectory)
+    {
+        var root = Path.Combine(cfgDirectory, "launcher-backups");
+        if (!Directory.Exists(root)) return;
+        foreach (var old in Directory.EnumerateDirectories(root)
+            .OrderByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Skip(20))
+        {
+            try { Directory.Delete(old, true); } catch { }
+        }
     }
     private void LaunchSelectedPreset()
     {
-        if(PresetsList.SelectedItem is not PresetFolder p){MessageBox.Show("Выбери сервер в списке «Мои серверы».");return;}
-        var exe=ServerExeBox.Text.Trim();if(!File.Exists(exe)){MessageBox.Show("Не найден acServer.exe. Проверь путь в настройках.");return;}
-        if(_serverProcess is{HasExited:false})return;
-        var cfg=Path.Combine(Path.GetDirectoryName(exe)!,"cfg");if(!Directory.Exists(cfg)){MessageBox.Show("Не найдена папка cfg рядом с acServer.exe.");return;}
-        try{foreach(var name in new[]{"server_cfg.ini","entry_list.ini"}){var src=Path.Combine(p.FullPath,name);if(!File.Exists(src))continue;var dst=Path.Combine(cfg,name);if(File.Exists(dst))File.Copy(dst,dst+".launcher-backup-"+DateTime.Now.ToString("yyyyMMdd_HHmmss"),false);File.Copy(src,dst,true);}StartServerProcess(exe);Log("Запущен пресет "+p.FolderName);}catch(Exception ex){MessageBox.Show("Не удалось запустить пресет: "+ex.Message);}
+        if (PresetsList.SelectedItem is not PresetFolder preset)
+        {
+            MessageBox.Show("Выбери сервер в списке «Мои серверы».");
+            return;
+        }
+
+        var exe = ServerExeBox.Text.Trim();
+        if (!File.Exists(exe))
+        {
+            MessageBox.Show("Не найден acServer.exe. Проверь путь в настройках.");
+            return;
+        }
+        if (_serverProcess is { HasExited: false }) return;
+
+        var cfg = Path.Combine(Path.GetDirectoryName(exe)!, "cfg");
+        if (!Directory.Exists(cfg))
+        {
+            MessageBox.Show("Не найдена папка cfg рядом с acServer.exe.");
+            return;
+        }
+
+        // MAIN and ENTRY LIST are mandatory. Optional files absent from this preset
+        // must be removed from cfg, otherwise a previous preset can leak into this run.
+        var required = new[] { "server_cfg.ini", "entry_list.ini" };
+        var optional = new[] { "extra_cfg.yml", "csp_extra_options.ini", "data_track_params.ini" };
+        var all = required.Concat(optional).ToArray();
+        var missingRequired = required.Where(name => !File.Exists(Path.Combine(preset.FullPath, name))).ToArray();
+        if (missingRequired.Length > 0)
+        {
+            MessageBox.Show("Нельзя запустить пресет: отсутствуют обязательные файлы " +
+                string.Join(", ", missingRequired) + ".", "Ошибка пресета",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var launchWarnings = GetPresetLaunchWarnings(preset.FullPath);
+        if (launchWarnings.Count > 0 && MessageBox.Show(
+            (_language == "en" ? "Potential preset problems detected:\n\n• " : "В пресете обнаружены потенциальные проблемы:\n\n• ") + string.Join("\n• ", launchWarnings) +
+            (_language == "en" ? "\n\nStart the server anyway?" : "\n\nВсё равно запустить сервер?"),
+            _language == "en" ? "Preset validation" : "Проверка пресета", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
+
+        var backupDir = Path.Combine(cfg, "launcher-backups", DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
+        var changed = new List<string>();
+        var backedUp = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            foreach (var name in all)
+            {
+                var destination = Path.Combine(cfg, name);
+                if (File.Exists(destination))
+                {
+                    Directory.CreateDirectory(backupDir);
+                    File.Copy(destination, Path.Combine(backupDir, name), true);
+                    backedUp.Add(name);
+                }
+            }
+
+            foreach (var name in required)
+            {
+                File.Copy(Path.Combine(preset.FullPath, name), Path.Combine(cfg, name), true);
+                changed.Add(name);
+            }
+
+            foreach (var name in optional)
+            {
+                var source = Path.Combine(preset.FullPath, name);
+                var destination = Path.Combine(cfg, name);
+                if (File.Exists(source))
+                {
+                    File.Copy(source, destination, true);
+                    changed.Add(name);
+                }
+                else if (File.Exists(destination))
+                {
+                    File.Delete(destination);
+                    changed.Add(name);
+                }
+            }
+
+            StartServerProcess(exe);
+            PruneServerCfgBackups(cfg);
+            Log("Запущен пресет " + preset.FolderName + "; применены файлы: " +
+                string.Join(", ", changed));
+            if (Directory.Exists(backupDir))
+                Log("Предыдущие файлы cfg сохранены: " + backupDir);
+        }
+        catch (Exception ex)
+        {
+            // Roll back every file touched during activation before showing the error.
+            foreach (var name in changed.AsEnumerable().Reverse())
+            {
+                var destination = Path.Combine(cfg, name);
+                try
+                {
+                    if (backedUp.Contains(name))
+                        File.Copy(Path.Combine(backupDir, name), destination, true);
+                    else if (File.Exists(destination))
+                        File.Delete(destination);
+                }
+                catch (Exception rollbackError)
+                {
+                    Log("Ошибка отката " + name + ": " + rollbackError.Message);
+                }
+            }
+            MessageBox.Show("Не удалось активировать пресет. Изменения cfg отменены, насколько это возможно.\n\n" +
+                ex.Message + (Directory.Exists(backupDir) ? "\n\nРезервная копия: " + backupDir : ""),
+                "Ошибка запуска", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
+
     private void StartServerProcess(string exe)
     {
         var psi=new ProcessStartInfo(exe){WorkingDirectory=Path.GetDirectoryName(exe)!,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
@@ -857,4 +1273,10 @@ public class ServerProfile
     public List<string> Cars { get; set; } = new();
 }
 
-public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} }
+public sealed record KnownDriverOption(string DriverName, string Guid)
+{
+    public string DisplayName => string.IsNullOrWhiteSpace(DriverName) ? Guid :
+        string.IsNullOrWhiteSpace(Guid) ? DriverName : DriverName + " [" + Guid + "]";
+}
+
+public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string CspCode{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public string AiMode{get;set;}="none"; public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
