@@ -735,6 +735,17 @@ public partial class MainWindow : System.Windows.Window
 }
 
 
+public class PresetFolder
+{
+    public string FolderName { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string FullPath { get; set; } = "";
+    public string ServerName { get; set; } = "";
+    public bool HasEntryList { get; set; }
+    public bool HasExtraCfg { get; set; }
+    public bool HasCmContent { get; set; }
+}
+
 public class ServerProfile
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
