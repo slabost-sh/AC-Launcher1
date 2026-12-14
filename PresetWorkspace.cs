@@ -163,8 +163,18 @@ public sealed class PresetWorkspace
         }).OrderByDescending(x => x.Created).ToArray();
     }
 
+    private void ValidateBackupDirectory(string backupDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(backupDirectory)) throw new ArgumentException("Не выбрана резервная копия.");
+        var root = Path.GetFullPath(_backupRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(backupDirectory).TrimEnd(Path.DirectorySeparatorChar);
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(Path.Combine(full, "backup-info.json")))
+            throw new UnauthorizedAccessException("Можно восстанавливать только резервные копии, созданные лаунчером.");
+    }
     public void RestoreBackup(string backupDirectory, string destinationPresetPath)
     {
+        ValidateBackupDirectory(backupDirectory);
         if (!Directory.Exists(backupDirectory)) throw new DirectoryNotFoundException(backupDirectory);
         BackupPreset(destinationPresetPath);
         var temp = destinationPresetPath + ".restore_" + Guid.NewGuid().ToString("N");
@@ -178,6 +188,7 @@ public sealed class PresetWorkspace
 
     public void RestoreBackupFile(string backupDirectory, string relativeFilePath, string destinationPresetPath)
     {
+        ValidateBackupDirectory(backupDirectory);
         if (!Directory.Exists(backupDirectory)) throw new DirectoryNotFoundException(backupDirectory);
         if (string.IsNullOrWhiteSpace(relativeFilePath) || Path.IsPathRooted(relativeFilePath))
             throw new ArgumentException("Укажи относительный путь к файлу внутри пресета.");
