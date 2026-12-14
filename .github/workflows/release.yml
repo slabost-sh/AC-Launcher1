@@ -1,6 +1,9 @@
 name: Build and publish AC Launcher
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 permissions:
   contents: write
 jobs:
@@ -13,6 +16,14 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Read application version
+        id: app_version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content ACLauncher.csproj
+          $version = $project.Project.PropertyGroup.Version
+          if ([string]::IsNullOrWhiteSpace($version)) { throw 'Version is missing from ACLauncher.csproj' }
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Publish self-contained Windows x64
         run: dotnet publish ACLauncher.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
       - name: Create update archive and SHA256
@@ -24,7 +35,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.2
+          tag_name: v${{ steps.app_version.outputs.version }}
           target_commitish: main
           generate_release_notes: true
           files: |
