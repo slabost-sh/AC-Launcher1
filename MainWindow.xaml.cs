@@ -115,6 +115,8 @@ public partial class MainWindow : System.Windows.Window
         LoadProfiles();
         ScanTracks(showMessages: false);
         RefreshPresets(showMessages: false);
+        InitializePresetEditor15();
+        OnPresetSelected15();
         ApplyLanguage();
     }
 
@@ -676,6 +678,7 @@ public partial class MainWindow : System.Windows.Window
     {
         if (PresetsList.SelectedItem is not PresetFolder preset) return;
         LoadPresetEditor();
+        OnPresetSelected15();
         var cfg = Path.Combine(preset.FullPath, "server_cfg.ini");
         var entry = Path.Combine(preset.FullPath, "entry_list.ini");
         var carCount = 0;
