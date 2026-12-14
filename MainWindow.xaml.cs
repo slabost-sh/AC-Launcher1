@@ -764,7 +764,7 @@ public partial class MainWindow : System.Windows.Window
         if(!int.TryParse(EditMaxClients.Text,out var n)||n<1||n>128){MessageBox.Show("Максимум игроков: число от 1 до 128.");return;}
         foreach(var portText in new[]{EditUdpPort.Text,EditTcpPort.Text,EditHttpPort.Text})
             if(!string.IsNullOrWhiteSpace(portText)&&(!int.TryParse(portText,out var port)||port<1||port>65535)){MessageBox.Show("Порты должны быть числами от 1 до 65535.");return;}
-        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})if(!string.IsNullOrWhiteSpace(kv.Item2))t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
+        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
     }
     private static string SetIniValue(string text,string section,string key,string value)
     {
@@ -865,20 +865,30 @@ public partial class MainWindow : System.Windows.Window
         {
             var backupDir=Path.Combine(cfg,"launcher-backups",DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
             var staged=new[]{"server_cfg.ini","entry_list.ini","extra_cfg.yml","csp_extra_options.ini","data_track_params.ini"};
+            var activated = new List<string>();
+            var missing = new List<string>();
             foreach(var name in staged)
             {
                 var src=Path.Combine(p.FullPath,name);
                 var dst=Path.Combine(cfg,name);
+                if(!File.Exists(src)) { missing.Add(name); continue; }
                 if(File.Exists(dst))
                 {
                     Directory.CreateDirectory(backupDir);
                     File.Copy(dst,Path.Combine(backupDir,name),true);
-                    if(!File.Exists(src)){File.Delete(dst);continue;}
                 }
-                if(File.Exists(src))File.Copy(src,dst,true);
+                File.Copy(src,dst,true);
+                activated.Add(name);
             }
+            if(activated.Count==0)
+                throw new InvalidOperationException("В выбранном пресете нет файлов конфигурации для активации.");
             StartServerProcess(exe);
-            Log("Запущен пресет "+p.FolderName+"; в cfg активированы основные INI/YAML/CSP-файлы.");
+            Log("Запущен пресет "+p.FolderName+"; активированы: "+string.Join(", ",activated));
+            if(missing.Count>0)
+                MessageBox.Show("Пресет запущен. В нём отсутствуют файлы: "+string.Join(", ",missing)+
+                    Environment.NewLine+Environment.NewLine+
+                    "Соответствующие файлы в cfg не изменялись. Если они относятся к предыдущему пресету, проверь их вручную.",
+                    "Предупреждение при запуске",MessageBoxButton.OK,MessageBoxImage.Warning);
         }
         catch(Exception ex){MessageBox.Show("Не удалось активировать и запустить пресет: "+ex.Message);}
     }
