@@ -661,25 +661,8 @@ public partial class MainWindow : System.Windows.Window
 
     private static string ReadIniValue(string path, string section, string key)
     {
-        try
-        {
-            var current = "";
-            foreach (var raw in File.ReadLines(path))
-            {
-                var line = raw.Trim();
-                if (line.StartsWith("[") && line.EndsWith("]"))
-                {
-                    current = line[1..^1].Trim();
-                    continue;
-                }
-                if (!current.Equals(section, StringComparison.OrdinalIgnoreCase)) continue;
-                var eq = line.IndexOf('=');
-                if (eq <= 0 || !line[..eq].Trim().Equals(key, StringComparison.OrdinalIgnoreCase)) continue;
-                return line[(eq + 1)..].Trim();
-            }
-        }
-        catch { }
-        return "";
+        try { return PresetWorkspace.ReadIniValue(path, section, key); }
+        catch { return ""; }
     }
 
     private void PresetsList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
