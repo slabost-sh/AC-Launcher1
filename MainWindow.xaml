@@ -80,7 +80,7 @@
                             <StackPanel DockPanel.Dock="Top">
                                 <TextBlock Text="МОИ СЕРВЕРЫ" FontSize="18" FontWeight="Bold" Margin="4,2,4,8"/>
                                 <TextBlock x:Name="PresetsPathText" Text="Путь к server\\presets не найден" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="4,0,4,8"/>
-                                <Button Content="ОБНОВИТЬ СПИСОК" Click="RefreshPresets_Click"/><WrapPanel><Button Content="＋ СОЗДАТЬ" Click="CreatePreset_Click"/><Button Content="КОПИЯ" Click="DuplicatePreset_Click"/><Button Content="УДАЛИТЬ" Click="DeletePreset_Click"/></WrapPanel><WrapPanel><Button Content="РЕЗЕРВНАЯ КОПИЯ" Click="ManualBackupPreset_Click"/><Button Content="ВОССТАНОВИТЬ" Click="RestorePresetBackup_Click"/></WrapPanel>
+                                <Button Content="ОБНОВИТЬ СПИСОК" Click="RefreshPresets_Click"/><WrapPanel><Button Content="＋ СОЗДАТЬ" Click="CreatePreset_Click"/><Button Content="КОПИЯ" Click="DuplicatePreset_Click"/><Button Content="УДАЛИТЬ" Click="DeletePreset_Click"/></WrapPanel><WrapPanel><Button Content="РЕЗЕРВНАЯ КОПИЯ" Click="ManualBackupPreset_Click"/><Button Content="ВОССТАНОВИТЬ" Click="RestorePresetBackup_Click"/><Button Content="ВОССТАНОВИТЬ ФАЙЛ" Click="RestorePresetFile_Click"/></WrapPanel>
                             </StackPanel>
                             <ListBox x:Name="PresetsList" SelectionChanged="PresetsList_SelectionChanged" MouseDoubleClick="PresetsList_MouseDoubleClick"
                                      Background="#0F151D" Foreground="#EEF1F5" BorderBrush="#343C49"
