@@ -40,6 +40,15 @@ try
     try { workspace.RestoreBackupFile(backup.Directory, "../outside.txt", preset); }
     catch (FileNotFoundException) { traversalRejected = true; }
     Assert(traversalRejected, "file restore rejects path traversal");
+    for (var i = 0; i < 22; i++)
+    {
+        File.WriteAllText(Path.Combine(preset, "server_cfg.ini"), "[SERVER]\nNAME=Auto" + i + "\n");
+        workspace.BackupPreset(preset);
+        Thread.Sleep(3);
+    }
+    var retained = workspace.ListBackups("SmokeTest");
+    Assert(retained.Count(x => !x.Manual) <= 20, "automatic backups are capped at 20");
+    Assert(retained.Any(x => x.Manual), "manual backups are retained during automatic pruning");
     Console.WriteLine("PresetWorkspace smoke tests passed.");
 }
 finally
