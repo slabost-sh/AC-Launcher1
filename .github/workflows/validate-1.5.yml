@@ -16,3 +16,5 @@ jobs:
           dotnet-version: 8.0.x
       - name: Build WPF app
         run: dotnet build ACLauncher.csproj -c Release
+      - name: Run preset workspace smoke tests
+        run: dotnet run --project tests/PresetWorkspace.SmokeTests.csproj -c Release
