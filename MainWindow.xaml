@@ -125,6 +125,36 @@
                 </Grid>
             </TabItem>
 
+            <TabItem Header="Каталог пресетов">
+                <Grid Margin="18">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <DockPanel Grid.Column="0" LastChildFill="True" Margin="4">
+                        <StackPanel DockPanel.Dock="Top">
+                            <TextBlock Text="ПАПКА PRESETS" FontWeight="Bold" Margin="4"/>
+                            <TextBlock x:Name="PresetsPathText" Text="Путь не найден" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="4"/>
+                            <WrapPanel>
+                                <Button Content="ОБНОВИТЬ СПИСОК" Click="RefreshPresets_Click"/>
+                                <Button Content="ОТКРЫТЬ ПАПКУ" Click="OpenPresetsFolder_Click"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <ListBox x:Name="PresetsList" SelectionChanged="PresetsList_SelectionChanged"
+                                 Background="#11151B" Foreground="#EEF1F5" BorderBrush="#343C49"
+                                 DisplayMemberPath="DisplayName"/>
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="18,4,4,4">
+                            <TextBlock Text="СОДЕРЖИМОЕ ВЫБРАННОГО ПРЕСЕТА" FontSize="17" FontWeight="Bold" Margin="0,0,0,12"/>
+                            <TextBlock x:Name="PresetDetailsText" Text="Выбери папку слева." TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextBrush}" />
+                            <Button Content="ОТКРЫТЬ ВЫБРАННЫЙ ПРЕСЕТ" HorizontalAlignment="Left"
+                                    Click="OpenSelectedPreset_Click"/>
+                            <TextBlock Text="На этом этапе каталог работает в режиме чтения: оригинальные файлы не изменяются. Редактирование и резервные копии будут подключены следующим этапом."
+                                       TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="4,18,4,4"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
             <TabItem Header="Настройки">
                 <StackPanel Margin="22" Width="850" HorizontalAlignment="Left">
                     <TextBlock Text="ПУТИ К ПАПКАМ" FontSize="17" FontWeight="Bold" Margin="0,0,0,12"/>
@@ -141,7 +171,7 @@
         <DockPanel Grid.Row="2" Margin="4,12,0,0">
             <TextBlock Text="AC LAUNCHER • WPF • AI ДЛЯ МУЛЬТИПЛЕЕРА ПОКА НЕ РЕАЛИЗОВАН"
                        Foreground="{StaticResource MutedBrush}" FontSize="10"/>
-            <TextBlock DockPanel.Dock="Right" Text="Версия 1.2.3" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
+            <TextBlock DockPanel.Dock="Right" Text="Версия 1.2.5" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
         </DockPanel>
     </Grid>
 </Window>
