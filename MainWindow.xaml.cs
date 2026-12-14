@@ -77,6 +77,7 @@ public partial class MainWindow : System.Windows.Window
         ["КОПИРОВАТЬ МАШИНУ"] = "CLONE CAR", ["УДАЛИТЬ ВСЕ"] = "DELETE ALL",
         ["＋ МАШИНА"] = "＋ ADD CAR", ["СОХРАНИТЬ ENTRY LIST"] = "SAVE ENTRY LIST",
         ["Фильтр по модели, скину, пилоту, команде или GUID"] = "Filter by car, skin, driver, team or GUID",
+        ["Фильтр по пилотам из всех локальных пресетов"] = "Filter by drivers found in all local presets",
         ["Поле AI сохраняется в entry_list.ini, но штатный Kunos Dedicated Server не запускает AI-соперников в сетевой гонке."] = "The AI flag is saved to entry_list.ini, but the standard Kunos Dedicated Server does not run AI opponents in multiplayer races.",
         ["РАЗДЕЛ"] = "SECTION", ["КЛЮЧ"] = "KEY", ["ЗНАЧЕНИЕ"] = "VALUE",
         ["cm_content • JSON содержимого пресета (только просмотр)"] = "cm_content • preset content JSON (read-only)",
