@@ -199,8 +199,11 @@ public partial class MainWindow
                     if (!IsNumericIniKey15(row.Key) || string.IsNullOrWhiteSpace(row.Value)) continue;
                     if (!double.TryParse(row.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
                     {
-                        MessageBox.Show($"Параметр [{row.Section}] {row.Key} должен содержать число. Используй точку для десятичной части.",
-                            "Проверка настроек", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        var message = _language == "en"
+                            ? $"[{row.Section}] {row.Key} must be a number. Use a dot for the decimal separator."
+                            : $"Параметр [{row.Section}] {row.Key} должен содержать число. Используй точку для десятичной части.";
+                        MessageBox.Show(message, _language == "en" ? "Settings validation" : "Проверка настроек",
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
                 }
