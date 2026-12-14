@@ -61,6 +61,14 @@ public partial class MainWindow : System.Windows.Window
         ["Перед заменой INI-файлов создаются резервные копии. Сначала проверяйте конфигурацию на копии папки сервера. Проверьте ID трассы и конфигурации, число пит-боксов, порты и наличие выбранных машин."] = "INI files are backed up before replacement. Test on a copy of the server folder first. Check track/layout IDs, pit-box count, ports and selected cars.",
         ["Версия 1.2.3"] = "Version 1.2.4",
         ["ЯЗЫК"] = "LANGUAGE",
+        ["＋ СОЗДАТЬ"] = "＋ CREATE", ["КОПИЯ"] = "DUPLICATE",
+        ["РЕЗЕРВНАЯ КОПИЯ"] = "BACK UP", ["ВОССТАНОВИТЬ"] = "RESTORE",
+        ["ОБНОВИТЬ СПИСОК"] = "REFRESH LIST", ["ОТКРЫТЬ ПАПКУ"] = "OPEN FOLDER",
+        ["ОТКРЫТЬ ПАПКУ PRESETS"] = "OPEN PRESETS FOLDER",
+        ["ПЕРЕЧИТАТЬ"] = "RELOAD", ["СОХРАНИТЬ RULES"] = "SAVE RULES",
+        ["СОХРАНИТЬ CONDITIONS"] = "SAVE CONDITIONS", ["СОХРАНИТЬ SESSIONS"] = "SAVE SESSIONS",
+        ["СОХРАНИТЬ ADVANCED"] = "SAVE ADVANCED", ["СОХРАНИТЬ DETAILS"] = "SAVE DETAILS",
+        ["РАЗДЕЛ"] = "SECTION", ["КЛЮЧ"] = "KEY", ["ЗНАЧЕНИЕ"] = "VALUE",
         ["ВАЖНО ОБ AI: стандартный Kunos Dedicated Server не добавляет ИИ-соперников в мультиплеерную сетку. Интеграция AI будет отдельным экспериментальным модулем. Эта версия создаёт только слоты для людей."] = "AI NOTE: the standard Kunos Dedicated Server does not add AI opponents to a multiplayer grid. AI integration will be a separate experimental module. This version creates human-player slots only."
     };
 
@@ -85,6 +93,7 @@ public partial class MainWindow : System.Windows.Window
                 fe.ToolTip = Localize(tip, _language);
         }
         LanguageBox.SelectedIndex = _language == "en" ? 1 : 0;
+        ApplyPresetEditorLanguage15();
         _languageReady = true;
     }
 
