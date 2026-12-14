@@ -736,7 +736,12 @@ public partial class MainWindow : System.Windows.Window
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI").Trim().ToLowerInvariant(),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
+                var skinField = V("SKIN");
+                var skinSeparator = skinField.IndexOf('/');
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=skinSeparator >= 0 ? skinField[..skinSeparator] : skinField,
+                    CspCode=skinSeparator >= 0 ? skinField[(skinSeparator+1)..] : "",
+                    DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),
+                    AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI").Trim().ToLowerInvariant(),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
             }
         }
         _entryRowsView = CollectionViewSource.GetDefaultView(_entryRows);
@@ -832,11 +837,38 @@ public partial class MainWindow : System.Windows.Window
     private void KnownDriverFilter_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => _entryRowsView?.Refresh();
     private void EntrySearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => _entryRowsView?.Refresh();
     private void AddEntry_Click(object sender,System.Windows.RoutedEventArgs e)=>_entryRows.Add(new EntryRow());
+    private void RandomizeSkins_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverCars = Path.Combine(serverRoot, "content", "cars");
+        var clientCars = AcPath == null ? "" : Path.Combine(AcPath, "content", "cars");
+        var carsRoot = Directory.Exists(serverCars) ? serverCars : clientCars;
+        if (!Directory.Exists(carsRoot))
+        {
+            MessageBox.Show(_language == "en" ? "Could not find a cars content folder in the server or client installation." : "Не найдена папка content/cars ни у сервера, ни у клиентской установки.");
+            return;
+        }
+        var changed = 0;
+        foreach (var row in _entryRows)
+        {
+            var skinsPath = Path.Combine(carsRoot, row.Model, "skins");
+            if (!Directory.Exists(skinsPath)) continue;
+            var skins = Directory.GetDirectories(skinsPath).Select(Path.GetFileName)
+                .Where(x => !string.IsNullOrWhiteSpace(x)).Cast<string>().ToArray();
+            if (skins.Length == 0) continue;
+            row.Skin = skins[Random.Shared.Next(skins.Length)];
+            changed++;
+        }
+        EntryGrid.Items.Refresh();
+        MessageBox.Show(_language == "en"
+            ? $"Random skins selected for {changed} of {_entryRows.Count} entries. Save ENTRY LIST to write them to the preset."
+            : $"Случайные скины выбраны для {changed} из {_entryRows.Count} записей. Нажми «СОХРАНИТЬ ENTRY LIST», чтобы записать их в пресет.");
+    }
     private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
     private void CloneEntry_Click(object sender,System.Windows.RoutedEventArgs e)
     {
         if(EntryGrid.SelectedItem is not EntryRow r){MessageBox.Show("Выбери машину для копирования.");return;}
-        var copy=new EntryRow{Model=r.Model,Skin=r.Skin,DriverName=r.DriverName,Team=r.Team,Guid="",Ballast=r.Ballast,Restrictor=r.Restrictor,AiMode=r.AiMode,SpectatorMode=r.SpectatorMode};
+        var copy=new EntryRow{Model=r.Model,Skin=r.Skin,CspCode=r.CspCode,DriverName=r.DriverName,Team=r.Team,Guid="",Ballast=r.Ballast,Restrictor=r.Restrictor,AiMode=r.AiMode,SpectatorMode=r.SpectatorMode};
         _entryRows.Insert(_entryRows.IndexOf(r)+1,copy);
         EntryGrid.SelectedItem=copy;
     }
@@ -880,6 +912,11 @@ public partial class MainWindow : System.Windows.Window
                     MessageBox.Show(_language == "en" ? "AI mode must be none, auto or fixed." : "Режим AI должен быть none, auto или fixed.");
                     return;
                 }
+                if ((row.CspCode ?? "").Contains('/') || (row.CspCode ?? "").Any(char.IsWhiteSpace))
+                {
+                    MessageBox.Show(_language == "en" ? "CSP code must be entered without slashes or spaces." : "Код CSP нужно вводить без слешей и пробелов.");
+                    return;
+                }
             }
             var original=File.Exists(path)?File.ReadAllText(path):"";
             var matches=System.Text.RegularExpressions.Regex.Matches(original,@"(?ms)^\s*\[CAR_\d+\]\s*.*?(?=^\s*\[|\z)");
@@ -890,7 +927,7 @@ public partial class MainWindow : System.Windows.Window
                 var block=i<matches.Count?matches[i].Value:"[CAR_"+i+"]"+Environment.NewLine;
                 block=System.Text.RegularExpressions.Regex.Replace(block,@"(?m)^\s*\[CAR_\d+\]\s*$","[CAR_"+i+"]");
                 block=SetEntryValue15(block,"MODEL",row.Model);
-                block=SetEntryValue15(block,"SKIN",row.Skin);
+                block=SetEntryValue15(block,"SKIN",string.IsNullOrWhiteSpace(row.CspCode) ? row.Skin : row.Skin.Trim()+"/"+row.CspCode.Trim());
                 block=SetEntryValue15(block,"DRIVERNAME",row.DriverName);
                 block=SetEntryValue15(block,"TEAM",row.Team);
                 block=SetEntryValue15(block,"GUID",row.Guid);
@@ -1228,4 +1265,4 @@ public sealed record KnownDriverOption(string DriverName, string Guid)
         string.IsNullOrWhiteSpace(Guid) ? DriverName : DriverName + " [" + Guid + "]";
 }
 
-public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public string AiMode{get;set;}="none"; public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
+public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string CspCode{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public string AiMode{get;set;}="none"; public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
