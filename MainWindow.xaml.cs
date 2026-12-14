@@ -726,6 +726,9 @@ public partial class MainWindow : System.Windows.Window
         EditTrackConfig.Text=ReadIniValue(path,"SERVER","CONFIG_TRACK");
         EditCars.Text=ReadIniValue(path,"SERVER","CARS");
         EditMaxClients.Text=ReadIniValue(path,"SERVER","MAX_CLIENTS");
+        EditUdpPort.Text=ReadIniValue(path,"SERVER","UDP_PORT");
+        EditTcpPort.Text=ReadIniValue(path,"SERVER","TCP_PORT");
+        EditHttpPort.Text=ReadIniValue(path,"SERVER","HTTP_PORT");
         EditPassword.Text=ReadIniValue(path,"SERVER","PASSWORD");
         _entryRows.Clear();
         var entry=Path.Combine(SelectedPresetPath!,"entry_list.ini");
@@ -736,7 +739,7 @@ public partial class MainWindow : System.Windows.Window
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase),RawBlock=b.Value});
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
             }
         }
         EntryGrid.ItemsSource=_entryRows;
@@ -766,7 +769,9 @@ public partial class MainWindow : System.Windows.Window
     {
         var path=SelectedPresetCfg;if(path==null||!File.Exists(path)){MessageBox.Show("Сначала выбери пресет.");return;}
         if(!int.TryParse(EditMaxClients.Text,out var n)||n<1||n>128){MessageBox.Show("Максимум игроков: число от 1 до 128.");return;}
-        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
+        foreach(var portText in new[]{EditUdpPort.Text,EditTcpPort.Text,EditHttpPort.Text})
+            if(!string.IsNullOrWhiteSpace(portText)&&(!int.TryParse(portText,out var port)||port<1||port>65535)){MessageBox.Show("Порты должны быть числами от 1 до 65535.");return;}
+        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})if(!string.IsNullOrWhiteSpace(kv.Item2))t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
     }
     private static string SetIniValue(string text,string section,string key,string value)
     {
@@ -799,6 +804,7 @@ public partial class MainWindow : System.Windows.Window
                 block=SetEntryValue15(block,"BALLAST",string.IsNullOrWhiteSpace(row.Ballast)?"0":row.Ballast);
                 block=SetEntryValue15(block,"RESTRICTOR",string.IsNullOrWhiteSpace(row.Restrictor)?"0":row.Restrictor);
                 block=SetEntryValue15(block,"AI",row.Ai?"1":"0");
+                block=SetEntryValue15(block,"SPECTATOR_MODE",string.IsNullOrWhiteSpace(row.SpectatorMode)?"0":row.SpectatorMode);
                 if(!block.EndsWith(Environment.NewLine,StringComparison.Ordinal))block+=Environment.NewLine;
                 blocks.Add(block);
             }
@@ -943,4 +949,4 @@ public class ServerProfile
     public List<string> Cars { get; set; } = new();
 }
 
-public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} public string RawBlock{get;set;}=""; }
+public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
