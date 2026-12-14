@@ -112,7 +112,7 @@ public partial class MainWindow
         combo.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(IniKeyRow15.Value)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         var comboStyle = new Style(typeof(ComboBox));
         comboStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
-        var showComboForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsBoolean)), Value = true };
+        var showComboForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
         showComboForBoolean.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
         comboStyle.Triggers.Add(showComboForBoolean);
         combo.SetValue(FrameworkElement.StyleProperty, comboStyle);
