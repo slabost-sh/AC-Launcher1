@@ -257,9 +257,19 @@ public partial class MainWindow
             "INFINITE" => "Бесконечная сессия (без автоматического завершения)",
             "RACE_PIT_WINDOW_START" => "Начало окна обязательного пит-стопа",
             "RACE_PIT_WINDOW_END" => "Конец окна обязательного пит-стопа",
-            "SESSION_START" => "Задержка до начала сессии",
-            "SESSION_TRANSFER" => "Передача состояния между сессиями",
-            "LAP_GAIN" => "Дополнительные круги после завершения времени", _ => "Параметр конфигурации сервера"
+            "GRAPHICS" => "Идентификатор погоды WeatherFX из папки content/weather",
+            "BASE_TEMPERATURE_AMBIENT" => "Базовая температура воздуха (°C)",
+            "BASE_TEMPERATURE_ROAD" => "Базовая температура покрытия (°C)",
+            "VARIATION_AMBIENT" => "Диапазон изменения температуры воздуха (°C)",
+            "VARIATION_ROAD" => "Диапазон изменения температуры покрытия (°C)",
+            "WIND_BASE_SPEED_MIN" => "Минимальная базовая скорость ветра",
+            "WIND_BASE_SPEED_MAX" => "Максимальная базовая скорость ветра",
+            "WIND_BASE_DIRECTION" => "Основное направление ветра (градусы)",
+            "WIND_VARIATION_DIRECTION" => "Изменение направления ветра",
+            "SESSION_START" => "Начальное сцепление трассы (%)",
+            "SESSION_TRANSFER" => "Передача сцепления между сессиями (%)",
+            "LAP_GAIN" => "Число кругов для прироста сцепления на 1%",
+            "RANDOMNESS" => "Случайное изменение начального сцепления (%)", _ => "Параметр конфигурации сервера"
         };
         if (!english) return ru;
         return k switch
@@ -293,9 +303,19 @@ public partial class MainWindow
             "INFINITE" => "Infinite session (does not end automatically)",
             "RACE_PIT_WINDOW_START" => "Mandatory pit-stop window start",
             "RACE_PIT_WINDOW_END" => "Mandatory pit-stop window end",
-            "SESSION_START" => "Delay before session start",
-            "SESSION_TRANSFER" => "Transfer state between sessions",
-            "LAP_GAIN" => "Extra laps after timed session ends", _ => "Server configuration parameter"
+            "GRAPHICS" => "WeatherFX identifier from content/weather",
+            "BASE_TEMPERATURE_AMBIENT" => "Base ambient temperature (°C)",
+            "BASE_TEMPERATURE_ROAD" => "Base road temperature (°C)",
+            "VARIATION_AMBIENT" => "Ambient temperature variation (°C)",
+            "VARIATION_ROAD" => "Road temperature variation (°C)",
+            "WIND_BASE_SPEED_MIN" => "Minimum base wind speed",
+            "WIND_BASE_SPEED_MAX" => "Maximum base wind speed",
+            "WIND_BASE_DIRECTION" => "Base wind direction (degrees)",
+            "WIND_VARIATION_DIRECTION" => "Wind direction variation",
+            "SESSION_START" => "Initial track grip (%)",
+            "SESSION_TRANSFER" => "Grip transfer between sessions (%)",
+            "LAP_GAIN" => "Laps required for 1% grip gain",
+            "RANDOMNESS" => "Random variation of initial grip (%)", _ => "Server configuration parameter"
         };
     }
     private static bool IsRulesKey15(string section, string key)
@@ -311,7 +331,7 @@ public partial class MainWindow
     private static bool IsConditionsKey15(string section, string key)
     {
         var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
-        return s.StartsWith("WEATHER", StringComparison.Ordinal) ||
+        return s == "DYNAMIC_TRACK" || s.StartsWith("WEATHER", StringComparison.Ordinal) ||
             k.Contains("WEATHER") || k.Contains("SUN_ANGLE") || k.Contains("TIME_OF_DAY") ||
             k.Contains("AMBIENT") || k.Contains("ROAD_TEMP") || k.Contains("WIND") ||
             k.Contains("DYNAMIC_TRACK") || k.Contains("RANDOMNESS") || k.Contains("TRANSFERRED") ||
@@ -320,10 +340,10 @@ public partial class MainWindow
     private static bool IsSessionsKey15(string section, string key)
     {
         var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
-        return s is "PRACTICE" or "QUALIFY" or "RACE" ||
+        return s is "BOOK" or "PRACTICE" or "QUALIFY" or "RACE" ||
             k.Contains("PRACTICE") || k.Contains("QUALIFY") || k.Contains("RACE") ||
             k.Contains("REGISTRATION") || k.Contains("PICKUP") || k.Contains("LOOP") ||
-            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT") || k.Contains("INFINITE") || k.Contains("SESSION_START") || k.Contains("SESSION_TRANSFER") || k.Contains("LAP_GAIN") ||
+            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT") || k.Contains("INFINITE") || k.Contains("SESSION_START") || k.Contains("SESSION_TRANSFER") || k.Contains("LAP_GAIN") || s == "DYNAMIC_TRACK" ||
             k is "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
     }
     private static bool IsAdvancedKey15(string section, string key)
@@ -449,10 +469,10 @@ public sealed class IniKeyRow15(string section, string key, string value, string
         {
             var key = Key.ToUpperInvariant();
             var value = Value.Trim().ToLowerInvariant();
-            if (key is "ABS_ALLOWED" or "TC_ALLOWED") return value is "" or "0" or "1" or "2";
+            if (key is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN") return value is "" or "0" or "1" or "2";
             var booleanKey = key.EndsWith("_ALLOWED", StringComparison.Ordinal) ||
                 key is "LOCKED_ENTRY_LIST" or "LOOP_MODE" or "PICKUP_MODE_ENABLED" or "IS_OPEN" or
-                "RANDOMIZE" or "RANDOM_SKIN" or "PIT_STOP_MANDATORY" or "FIXED_SETUP" or "__CM_DYNAMIC_TRACK_OFF" or
+                "RANDOMIZE" or "RANDOM_SKIN" or "REGISTER_TO_LOBBY" or "INFINITE" or "PIT_STOP_MANDATORY" or "FIXED_SETUP" or "__CM_DYNAMIC_TRACK_OFF" or
                 "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
             return booleanKey && (value is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off");
         }
@@ -463,7 +483,7 @@ public sealed class IniKeyRow15(string section, string key, string value, string
         {
             var key = Key.ToUpperInvariant();
             var normalized = Value.Trim().ToLowerInvariant();
-            if (key is "ABS_ALLOWED" or "TC_ALLOWED") return new[] { "0", "1", "2" };
+            if (key is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN") return new[] { "0", "1", "2" };
             if (normalized.Length == 0) return new[] { "0", "1" };
             return normalized switch
             {
