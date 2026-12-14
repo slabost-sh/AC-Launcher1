@@ -16,6 +16,17 @@ Assert(edited.Contains("UNKNOWN=preserve", StringComparison.Ordinal), "unknown k
 Assert(edited.Contains("[NEXT]\r\nVALUE=1", StringComparison.Ordinal), "unrelated sections survive value update");
 var appended = PresetWorkspace.SetIniValue(ini, "SERVER", "NEW_KEY", "42");
 Assert(appended.Contains("NEW_KEY=42", StringComparison.Ordinal), "missing key is added to existing section");
+var parserTestRoot = Path.Combine(Path.GetTempPath(), "ACLauncher-ini-parse-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(parserTestRoot);
+try
+{
+    var parserTestFile = Path.Combine(parserTestRoot, "server_cfg.ini");
+    File.WriteAllText(parserTestFile, "[SERVER]\\nNAME=Visible ; keep this comment\\nHASH=value#literal\\n");
+    var parsedRows = PresetWorkspace.ReadIniSections(parserTestFile).Single().Items;
+    Assert(parsedRows.Single(x => x.Key == "NAME").Value == "Visible", "inline comments are excluded from editable values");
+    Assert(parsedRows.Single(x => x.Key == "HASH").Value == "value#literal", "comment marker without preceding whitespace remains part of value");
+}
+finally { Directory.Delete(parserTestRoot, true); }
 
 var temp = Path.Combine(Path.GetTempPath(), "ACLauncher-workspace-tests-" + Guid.NewGuid().ToString("N"));
 var presetsRoot = Path.Combine(temp, "presets");
