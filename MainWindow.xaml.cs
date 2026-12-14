@@ -68,7 +68,12 @@ public partial class MainWindow : System.Windows.Window
         ["ПЕРЕЧИТАТЬ"] = "RELOAD", ["СОХРАНИТЬ RULES"] = "SAVE RULES",
         ["СОХРАНИТЬ CONDITIONS"] = "SAVE CONDITIONS", ["СОХРАНИТЬ SESSIONS"] = "SAVE SESSIONS",
         ["СОХРАНИТЬ ADVANCED"] = "SAVE ADVANCED", ["СОХРАНИТЬ DETAILS"] = "SAVE DETAILS",
+        ["СОХРАНИТЬ extra_cfg.yml"] = "SAVE extra_cfg.yml",
+        ["СОХРАНИТЬ csp_extra_options.ini"] = "SAVE csp_extra_options.ini",
+        ["СОХРАНИТЬ data_track_params.ini"] = "SAVE data_track_params.ini",
+        ["ВОССТАНОВИТЬ ФАЙЛ"] = "RESTORE FILE",
         ["РАЗДЕЛ"] = "SECTION", ["КЛЮЧ"] = "KEY", ["ЗНАЧЕНИЕ"] = "VALUE",
+        ["cm_content • JSON содержимого пресета (только просмотр)"] = "cm_content • preset content JSON (read-only)",
         ["ВАЖНО ОБ AI: стандартный Kunos Dedicated Server не добавляет ИИ-соперников в мультиплеерную сетку. Интеграция AI будет отдельным экспериментальным модулем. Эта версия создаёт только слоты для людей."] = "AI NOTE: the standard Kunos Dedicated Server does not add AI opponents to a multiplayer grid. AI integration will be a separate experimental module. This version creates human-player slots only."
     };
 
