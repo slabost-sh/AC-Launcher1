@@ -767,12 +767,7 @@ public partial class MainWindow : System.Windows.Window
         try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
     }
     private static string SetIniValue(string text,string section,string key,string value)
-    {
-        var lines=text.Replace("\r\n","\n").Split('\n').ToList();var current="";var found=false;
-        for(int i=0;i<lines.Count;i++){var s=lines[i].Trim();if(s.StartsWith("[")&&s.EndsWith("]")){current=s[1..^1].Trim();continue;}if(current.Equals(section,StringComparison.OrdinalIgnoreCase)){var p=lines[i].IndexOf('=');if(p>0&&lines[i][..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase)){lines[i]=lines[i][..(p+1)]+value;found=true;break;}}}
-        if(!found){var idx=lines.FindIndex(l=>l.Trim().Equals("["+section+"]",StringComparison.OrdinalIgnoreCase));if(idx<0){lines.Add("["+section+"]");idx=lines.Count-1;}var at=idx+1;while(at<lines.Count&&!lines[at].TrimStart().StartsWith("["))at++;lines.Insert(at,key+"="+value);}
-        return string.Join(Environment.NewLine,lines);
-    }
+        => PresetWorkspace.SetIniValue(text,section,key,value);
     private void AddEntry_Click(object sender,System.Windows.RoutedEventArgs e)=>_entryRows.Add(new EntryRow());
     private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
     private void CloneEntry_Click(object sender,System.Windows.RoutedEventArgs e)
