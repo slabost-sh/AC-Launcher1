@@ -25,6 +25,8 @@ try
     var parsedRows = PresetWorkspace.ReadIniSections(parserTestFile).Single().Items;
     Assert(parsedRows.Single(x => x.Key == "NAME").Value == "Visible", "inline comments are excluded from editable values");
     Assert(parsedRows.Single(x => x.Key == "HASH").Value == "value#literal", "comment marker without preceding whitespace remains part of value");
+    Assert(PresetWorkspace.ReadIniValue(parserTestFile, "SERVER", "NAME") == "Visible", "single-value reader excludes inline comments");
+    Assert(PresetWorkspace.ReadIniValue(parserTestFile, "SERVER", "HASH") == "value#literal", "single-value reader preserves unspaced comment marker");
 }
 finally { Directory.Delete(parserTestRoot, true); }
 
