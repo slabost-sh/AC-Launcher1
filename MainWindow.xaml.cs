@@ -936,15 +936,33 @@ public partial class MainWindow : System.Windows.Window
         {
             var raw = File.ReadAllText(entryPath);
             var matches = System.Text.RegularExpressions.Regex.Matches(raw, @"(?ms)^\s*\[CAR_\d+\]\s*(.*?)(?=^\s*\[|\z)");
+            var requiresAssettoServerAi = false;
             foreach (System.Text.RegularExpressions.Match match in matches)
             {
-                var model = IniBlockValue(match.Groups[1].Value, "MODEL").Trim();
+                var block = match.Groups[1].Value;
+                var model = IniBlockValue(block, "MODEL").Trim();
                 if (model.Length == 0) warnings.Add(T("В одной из записей ENTRY LIST не указана MODEL.", "An ENTRY LIST entry has no MODEL value."));
                 else if (allowedCars.Count > 0 && !allowedCars.Contains(model))
                     warnings.Add(T("Машина «" + model + "» из ENTRY LIST отсутствует в SERVER/CARS.", "Car '" + model + "' in ENTRY LIST is missing from SERVER/CARS."));
                 if (Directory.Exists(contentRoot) && model.Length > 0 &&
                     !Directory.Exists(Path.Combine(contentRoot, "cars", model)))
                     warnings.Add(T("Машина «" + model + "» из ENTRY LIST не установлена в контенте сервера.", "Car '" + model + "' from ENTRY LIST is not installed in the server content."));
+                var aiMode = IniBlockValue(block, "AI").Trim();
+                if (aiMode.Length > 0 && !new[] { "none", "auto", "fixed" }.Contains(aiMode, StringComparer.OrdinalIgnoreCase))
+                    warnings.Add(T("Неизвестный режим AI «" + aiMode + "». Допустимые значения AssettoServer: none, auto, fixed.",
+                        "Unknown AI mode '" + aiMode + "'. AssettoServer values are none, auto and fixed."));
+                if (aiMode.Equals("auto", StringComparison.OrdinalIgnoreCase) || aiMode.Equals("fixed", StringComparison.OrdinalIgnoreCase))
+                    requiresAssettoServerAi = true;
+            }
+            if (requiresAssettoServerAi)
+            {
+                var extraCfg = Path.Combine(presetPath, "extra_cfg.yml");
+                var aiEnabled = File.Exists(extraCfg) &&
+                    System.Text.RegularExpressions.Regex.IsMatch(File.ReadAllText(extraCfg),
+                        @"(?im)^\s*EnableAi\s*:\s*true\s*(?:#.*)?$");
+                if (!aiEnabled)
+                    warnings.Add(T("Для AI=auto/fixed требуется AssettoServer и EnableAi: true в extra_cfg.yml.",
+                        "AI=auto/fixed require AssettoServer and EnableAi: true in extra_cfg.yml."));
             }
         }
         return warnings.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
