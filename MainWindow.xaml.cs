@@ -865,6 +865,54 @@ public partial class MainWindow : System.Windows.Window
         }
         return string.Join(Environment.NewLine,lines);
     }
+    private List<string> GetPresetLaunchWarnings(string presetPath)
+    {
+        var warnings = new List<string>();
+        var configPath = Path.Combine(presetPath, "server_cfg.ini");
+        var track = ReadIniValue(configPath, "SERVER", "TRACK").Trim();
+        var layout = ReadIniValue(configPath, "SERVER", "CONFIG_TRACK").Trim();
+        var maxClients = ReadIniValue(configPath, "SERVER", "MAX_CLIENTS").Trim();
+        if (!int.TryParse(maxClients, out var slots) || slots < 1 || slots > 128)
+            warnings.Add("MAX_CLIENTS должен быть числом от 1 до 128.");
+        foreach (var key in new[] { "UDP_PORT", "TCP_PORT", "HTTP_PORT" })
+        {
+            var value = ReadIniValue(configPath, "SERVER", key).Trim();
+            if (!int.TryParse(value, out var port) || port < 1 || port > 65535)
+                warnings.Add(key + " не задан или находится вне диапазона 1–65535.");
+        }
+        var allowedCars = ReadIniValue(configPath, "SERVER", "CARS")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (allowedCars.Count == 0) warnings.Add("В SERVER/CARS не указаны разрешённые модели машин.");
+        if (AcPath is { Length: > 0 } acPath)
+        {
+            var tracksRoot = Path.Combine(acPath, "content", "tracks");
+            if (track.Length == 0 || !Directory.Exists(Path.Combine(tracksRoot, track)))
+                warnings.Add("Трасса «" + (track.Length == 0 ? "(пусто)" : track) + "» не найдена в установленном контенте Assetto Corsa.");
+            else if (layout.Length > 0 && !Directory.Exists(Path.Combine(tracksRoot, track, "configs", layout)))
+                warnings.Add("Конфигурация трассы «" + layout + "» не найдена в папке трассы.");
+            var carsRoot = Path.Combine(acPath, "content", "cars");
+            foreach (var car in allowedCars.Where(name => !Directory.Exists(Path.Combine(carsRoot, name))))
+                warnings.Add("Разрешённая машина «" + car + "» не установлена локально.");
+        }
+        var entryPath = Path.Combine(presetPath, "entry_list.ini");
+        if (File.Exists(entryPath))
+        {
+            var raw = File.ReadAllText(entryPath);
+            var matches = System.Text.RegularExpressions.Regex.Matches(raw, @"(?ms)^\s*\[CAR_\d+\]\s*(.*?)(?=^\s*\[|\z)");
+            foreach (System.Text.RegularExpressions.Match match in matches)
+            {
+                var model = IniBlockValue(match.Groups[1].Value, "MODEL").Trim();
+                if (model.Length == 0) warnings.Add("В одной из записей ENTRY LIST не указана MODEL.");
+                else if (allowedCars.Count > 0 && !allowedCars.Contains(model))
+                    warnings.Add("Машина «" + model + "» из ENTRY LIST отсутствует в SERVER/CARS.");
+                if (AcPath is { Length: > 0 } root && model.Length > 0 &&
+                    !Directory.Exists(Path.Combine(root, "content", "cars", model)))
+                    warnings.Add("Машина «" + model + "» из ENTRY LIST не установлена локально.");
+            }
+        }
+        return warnings.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
     private void LaunchSelectedPreset()
     {
         if (PresetsList.SelectedItem is not PresetFolder preset)
@@ -901,6 +949,12 @@ public partial class MainWindow : System.Windows.Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+
+        var launchWarnings = GetPresetLaunchWarnings(preset.FullPath);
+        if (launchWarnings.Count > 0 && MessageBox.Show(
+            "В пресете обнаружены потенциальные проблемы:\n\n• " + string.Join("\n• ", launchWarnings) +
+            "\n\nВсё равно запустить сервер?", "Проверка пресета", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
 
         var backupDir = Path.Combine(cfg, "launcher-backups", DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
         var changed = new List<string>();
