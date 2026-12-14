@@ -74,6 +74,7 @@ public partial class MainWindow : System.Windows.Window
         ["ОБНОВИТЬ СПИСОК"] = "REFRESH LIST", ["ОТКРЫТЬ ПАПКУ"] = "OPEN FOLDER",
         ["ОТКРЫТЬ ПАПКУ PRESETS"] = "OPEN PRESETS FOLDER",
         ["＋ ДОБАВИТЬ ПАРАМЕТР"] = "＋ ADD SETTING",
+        ["СЛУЧАЙНЫЕ СКИНЫ"] = "RANDOM SKINS",
         ["ПЕРЕЧИТАТЬ"] = "RELOAD", ["СОХРАНИТЬ RULES"] = "SAVE RULES",
         ["СОХРАНИТЬ CONDITIONS"] = "SAVE CONDITIONS", ["СОХРАНИТЬ SESSIONS"] = "SAVE SESSIONS",
         ["СОХРАНИТЬ ADVANCED"] = "SAVE ADVANCED", ["СОХРАНИТЬ DETAILS"] = "SAVE DETAILS",
