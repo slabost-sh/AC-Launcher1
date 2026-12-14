@@ -845,7 +845,9 @@ public partial class MainWindow : System.Windows.Window
                 block=SetEntryValue15(block,"GUID",row.Guid);
                 block=SetEntryValue15(block,"BALLAST",string.IsNullOrWhiteSpace(row.Ballast)?"0":row.Ballast);
                 block=SetEntryValue15(block,"RESTRICTOR",string.IsNullOrWhiteSpace(row.Restrictor)?"0":row.Restrictor);
-                block=SetEntryValue15(block,"AI",string.IsNullOrWhiteSpace(row.AiMode)?"none":row.AiMode.Trim());
+                var hasAiMode=System.Text.RegularExpressions.Regex.IsMatch(block,@"(?im)^\s*AI\s*=");
+                if(hasAiMode||!string.Equals(row.AiMode,"none",StringComparison.OrdinalIgnoreCase))
+                    block=SetEntryValue15(block,"AI",string.IsNullOrWhiteSpace(row.AiMode)?"none":row.AiMode.Trim());
                 block=SetEntryValue15(block,"SPECTATOR_MODE",string.IsNullOrWhiteSpace(row.SpectatorMode)?"0":row.SpectatorMode);
                 if(!block.EndsWith(Environment.NewLine,StringComparison.Ordinal))block+=Environment.NewLine;
                 blocks.Add(block);
