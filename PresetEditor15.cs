@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.Text;
@@ -112,7 +113,8 @@ public partial class MainWindow
     private void SaveIniCategory15(string category)
     {
         var path = SelectedPresetCfg;
-        if (path == null || !File.Exists(path) || !_sectionGrids15.TryGetValue(category, out var grid)) return;
+        if (path == null || !File.Exists(path)) return;
+        if (!_sectionGrids15.TryGetValue(category, out var grid)) return;
         try
         {
             grid.CommitEdit(DataGridEditingUnit.Cell, true); grid.CommitEdit(DataGridEditingUnit.Row, true);
