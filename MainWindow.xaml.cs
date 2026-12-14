@@ -27,7 +27,7 @@ public partial class MainWindow : System.Windows.Window
     private string? _activeProfileId;
     private bool _profilesReady;
 
-    public string[] AiModeOptions { get; } = { "none", "fixed" };
+    public string[] AiModeOptions { get; } = { "none", "auto", "fixed" };
 
     private string _language = "ru";
     private bool _languageReady;
@@ -726,7 +726,7 @@ public partial class MainWindow : System.Windows.Window
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI"),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI").Trim().ToLowerInvariant(),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
             }
         }
         _entryRowsView = CollectionViewSource.GetDefaultView(_entryRows);
