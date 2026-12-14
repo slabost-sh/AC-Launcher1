@@ -914,7 +914,8 @@ public partial class MainWindow : System.Windows.Window
         if (allowedCars.Count == 0) warnings.Add(T("В SERVER/CARS не указаны разрешённые модели машин.", "No allowed car models are listed in SERVER/CARS."));
         var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
         var serverContent = Path.Combine(serverRoot, "content");
-        var clientContent = string.IsNullOrWhiteSpace(AcPath) ? "" : Path.Combine(AcPath, "content");
+        var acPath = AcPath;
+        var clientContent = string.IsNullOrWhiteSpace(acPath) ? "" : Path.Combine(acPath, "content");
         // Prefer the Dedicated Server's own content tree: the client installation can
         // contain cars/tracks that are not actually installed for the server.
         var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
