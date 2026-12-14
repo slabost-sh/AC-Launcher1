@@ -1,8 +1,5 @@
 name: Build and publish AC Launcher
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
 permissions:
   contents: write
@@ -27,7 +24,7 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
+          tag_name: v1.2.1
           target_commitish: main
           generate_release_notes: true
           files: |
