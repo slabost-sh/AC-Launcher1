@@ -193,7 +193,7 @@ public sealed class PresetWorkspace
 
     public void RestoreBackupFile(string backupDirectory, string relativeFilePath, string destinationPresetPath)
     {
-        ValidateBackupDirectory(backupDirectory);
+        ValidateBackupDirectory(backupDirectory, destinationPresetPath);
         if (!Directory.Exists(backupDirectory)) throw new DirectoryNotFoundException(backupDirectory);
         if (string.IsNullOrWhiteSpace(relativeFilePath) || Path.IsPathRooted(relativeFilePath))
             throw new ArgumentException("Укажи относительный путь к файлу внутри пресета.");
