@@ -772,6 +772,18 @@ public partial class MainWindow : System.Windows.Window
     }
     private void AddEntry_Click(object sender,System.Windows.RoutedEventArgs e)=>_entryRows.Add(new EntryRow());
     private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
+    private void CloneEntry_Click(object sender,System.Windows.RoutedEventArgs e)
+    {
+        if(EntryGrid.SelectedItem is not EntryRow r){MessageBox.Show("Выбери машину для копирования.");return;}
+        var copy=new EntryRow{Model=r.Model,Skin=r.Skin,DriverName=r.DriverName,Team=r.Team,Guid="",Ballast=r.Ballast,Restrictor=r.Restrictor,Ai=r.Ai,SpectatorMode=r.SpectatorMode};
+        _entryRows.Insert(_entryRows.IndexOf(r)+1,copy);
+        EntryGrid.SelectedItem=copy;
+    }
+    private void ClearEntries_Click(object sender,System.Windows.RoutedEventArgs e)
+    {
+        if(MessageBox.Show("Удалить все машины из entry_list.ini?","Очистить список",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
+        _entryRows.Clear();
+    }
     private void SaveEntryList_Click(object sender,System.Windows.RoutedEventArgs e)
     {
         if(SelectedPresetPath==null)return;
