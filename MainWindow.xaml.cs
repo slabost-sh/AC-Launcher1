@@ -953,6 +953,16 @@ public partial class MainWindow : System.Windows.Window
         }
         return warnings.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
+    private static void PruneServerCfgBackups(string cfgDirectory)
+    {
+        var root = Path.Combine(cfgDirectory, "launcher-backups");
+        if (!Directory.Exists(root)) return;
+        foreach (var old in Directory.EnumerateDirectories(root)
+            .OrderByDescending(Path.GetFileName, StringComparer.OrdinalIgnoreCase).Skip(20))
+        {
+            try { Directory.Delete(old, true); } catch { }
+        }
+    }
     private void LaunchSelectedPreset()
     {
         if (PresetsList.SelectedItem is not PresetFolder preset)
@@ -1035,6 +1045,7 @@ public partial class MainWindow : System.Windows.Window
             }
 
             StartServerProcess(exe);
+            PruneServerCfgBackups(cfg);
             Log("Запущен пресет " + preset.FolderName + "; применены файлы: " +
                 string.Join(", ", changed));
             if (Directory.Exists(backupDir))
