@@ -102,7 +102,7 @@ public partial class MainWindow
         textBox.SetBinding(TextBox.TextProperty, new Binding(nameof(IniKeyRow15.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         var textStyle = new Style(typeof(TextBox));
         textStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
-        var hideTextForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsBoolean)), Value = true };
+        var hideTextForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
         hideTextForBoolean.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
         textStyle.Triggers.Add(hideTextForBoolean);
         textBox.SetValue(FrameworkElement.StyleProperty, textStyle);
@@ -395,22 +395,27 @@ public sealed class IniKeyRow15(string section, string key, string value, string
     public string Key { get; } = key;
     public string Description { get; set; } = description;
     public string Value { get; set; } = value;
-    public bool IsBoolean
+    public bool IsChoice
     {
         get
         {
             var key = Key.ToUpperInvariant();
+            var value = Value.Trim().ToLowerInvariant();
+            if (key is "ABS_ALLOWED" or "TC_ALLOWED") return value is "" or "0" or "1" or "2";
             var booleanKey = key.EndsWith("_ALLOWED", StringComparison.Ordinal) ||
                 key is "LOCKED_ENTRY_LIST" or "LOOP_MODE" or "PICKUP_MODE_ENABLED" or "IS_OPEN" or
                 "RANDOMIZE" or "RANDOM_SKIN" or "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
-            return booleanKey && (Value.Trim().ToLowerInvariant() is "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off");
+            return booleanKey && (value is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off");
         }
     }
     public string[] ValueOptions
     {
         get
         {
+            var key = Key.ToUpperInvariant();
             var normalized = Value.Trim().ToLowerInvariant();
+            if (key is "ABS_ALLOWED" or "TC_ALLOWED") return new[] { "0", "1", "2" };
+            if (normalized.Length == 0) return new[] { "0", "1" };
             return normalized switch
             {
                 "0" or "1" => new[] { "0", "1" },
