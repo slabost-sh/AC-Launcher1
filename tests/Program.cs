@@ -66,6 +66,28 @@ try
     var retained = workspace.ListBackups("SmokeTest");
     Assert(retained.Count(x => !x.Manual) <= 20, "automatic backups are capped at 20");
     Assert(retained.Any(x => x.Manual), "manual backups are retained during automatic pruning");
+
+    var cloneSource = workspace.CreatePreset(presetsRoot, "CloneSource");
+    Directory.CreateDirectory(Path.Combine(cloneSource, "cm_content"));
+    File.WriteAllText(Path.Combine(cloneSource, "cm_content", "content.json"), "{\"cars\":[]}");
+    File.WriteAllText(Path.Combine(cloneSource, "extra_cfg.yml"), "EnableAi: true\n");
+    Directory.CreateDirectory(Path.Combine(cloneSource, "backups"));
+    File.WriteAllText(Path.Combine(cloneSource, "backups", "must-not-copy.txt"), "old backup");
+    var clone = workspace.DuplicatePreset(cloneSource, "CloneCopy");
+    Assert(File.Exists(Path.Combine(clone, "server_cfg.ini")), "duplicate contains server config");
+    Assert(File.Exists(Path.Combine(clone, "cm_content", "content.json")), "duplicate preserves Content Manager content metadata");
+    Assert(File.Exists(Path.Combine(clone, "extra_cfg.yml")), "duplicate preserves CSP/AssettoServer configuration");
+    Assert(!Directory.Exists(Path.Combine(clone, "backups")), "duplicate excludes nested backup directories");
+    var manualBeforeDelete = workspace.ListBackups("CloneCopy").Count(x => x.Manual);
+    workspace.DeletePreset(clone);
+    Assert(!Directory.Exists(clone), "delete removes the selected preset folder");
+    Assert(workspace.ListBackups("CloneCopy").Count(x => x.Manual) == manualBeforeDelete + 1,
+        "delete creates a manual full-preset backup before removing the folder");
+    var duplicateCollisionRejected = false;
+    try { workspace.DuplicatePreset(cloneSource, "CloneSource"); }
+    catch (IOException) { duplicateCollisionRejected = true; }
+    Assert(duplicateCollisionRejected, "duplicate refuses to overwrite an existing preset");
+
     Console.WriteLine("PresetWorkspace smoke tests passed.");
 }
 finally
