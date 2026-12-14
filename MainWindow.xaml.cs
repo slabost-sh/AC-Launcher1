@@ -324,7 +324,7 @@ public partial class MainWindow : System.Windows.Window
             Log("Скачиваем обновление...");
             var archiveBytes = await UpdateHttp.GetByteArrayAsync(zipUrl);
             var checksumText = await UpdateHttp.GetStringAsync(checksumUrl);
-            var expectedHash = checksumText.Split(new[] { ' ', '\\t', '\\r', '\\n' }, StringSplitOptions.RemoveEmptyEntries)[0]
+            var expectedHash = checksumText.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)[0]
                 .Trim().ToLowerInvariant();
             var actualHash = Convert.ToHexString(SHA256.HashData(archiveBytes)).ToLowerInvariant();
             if (expectedHash.Length != 64 || !CryptographicOperations.FixedTimeEquals(
