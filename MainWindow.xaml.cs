@@ -942,9 +942,9 @@ public partial class MainWindow : System.Windows.Window
                 if (model.Length == 0) warnings.Add(T("В одной из записей ENTRY LIST не указана MODEL.", "An ENTRY LIST entry has no MODEL value."));
                 else if (allowedCars.Count > 0 && !allowedCars.Contains(model))
                     warnings.Add(T("Машина «" + model + "» из ENTRY LIST отсутствует в SERVER/CARS.", "Car '" + model + "' in ENTRY LIST is missing from SERVER/CARS."));
-                if (AcPath is { Length: > 0 } root && model.Length > 0 &&
-                    !Directory.Exists(Path.Combine(root, "content", "cars", model)))
-                    warnings.Add(T("Машина «" + model + "» из ENTRY LIST не установлена локально.", "Car '" + model + "' from ENTRY LIST is not installed locally."));
+                if (Directory.Exists(contentRoot) && model.Length > 0 &&
+                    !Directory.Exists(Path.Combine(contentRoot, "cars", model)))
+                    warnings.Add(T("Машина «" + model + "» из ENTRY LIST не установлена в контенте сервера.", "Car '" + model + "' from ENTRY LIST is not installed in the server content."));
             }
         }
         return warnings.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
