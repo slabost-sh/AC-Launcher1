@@ -27,6 +27,8 @@ public partial class MainWindow : System.Windows.Window
     private string? _activeProfileId;
     private bool _profilesReady;
 
+    public string[] AiModeOptions { get; } = { "none", "fixed" };
+
     private string _language = "ru";
     private bool _languageReady;
     private List<PresetFolder> _presetFolders = new();
@@ -722,7 +724,7 @@ public partial class MainWindow : System.Windows.Window
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase),SpectatorMode=V("SPECTATOR_MODE"),OriginalAiValue=V("AI"),RawBlock=b.Value});
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI"),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
             }
         }
         _entryRowsView = CollectionViewSource.GetDefaultView(_entryRows);
@@ -811,7 +813,7 @@ public partial class MainWindow : System.Windows.Window
     private void CloneEntry_Click(object sender,System.Windows.RoutedEventArgs e)
     {
         if(EntryGrid.SelectedItem is not EntryRow r){MessageBox.Show("Выбери машину для копирования.");return;}
-        var copy=new EntryRow{Model=r.Model,Skin=r.Skin,DriverName=r.DriverName,Team=r.Team,Guid="",Ballast=r.Ballast,Restrictor=r.Restrictor,Ai=r.Ai,SpectatorMode=r.SpectatorMode};
+        var copy=new EntryRow{Model=r.Model,Skin=r.Skin,DriverName=r.DriverName,Team=r.Team,Guid="",Ballast=r.Ballast,Restrictor=r.Restrictor,AiMode=r.AiMode,SpectatorMode=r.SpectatorMode};
         _entryRows.Insert(_entryRows.IndexOf(r)+1,copy);
         EntryGrid.SelectedItem=copy;
     }
@@ -841,9 +843,7 @@ public partial class MainWindow : System.Windows.Window
                 block=SetEntryValue15(block,"GUID",row.Guid);
                 block=SetEntryValue15(block,"BALLAST",string.IsNullOrWhiteSpace(row.Ballast)?"0":row.Ballast);
                 block=SetEntryValue15(block,"RESTRICTOR",string.IsNullOrWhiteSpace(row.Restrictor)?"0":row.Restrictor);
-                var originalAiEnabled=row.OriginalAiValue=="1"||row.OriginalAiValue.Equals("fixed",StringComparison.OrdinalIgnoreCase)||row.OriginalAiValue.Equals("true",StringComparison.OrdinalIgnoreCase);
-                var aiValue=row.Ai==originalAiEnabled&&!string.IsNullOrEmpty(row.OriginalAiValue)?row.OriginalAiValue:(row.Ai?"1":"0");
-                block=SetEntryValue15(block,"AI",aiValue);
+                block=SetEntryValue15(block,"AI",string.IsNullOrWhiteSpace(row.AiMode)?"none":row.AiMode.Trim());
                 block=SetEntryValue15(block,"SPECTATOR_MODE",string.IsNullOrWhiteSpace(row.SpectatorMode)?"0":row.SpectatorMode);
                 if(!block.EndsWith(Environment.NewLine,StringComparison.Ordinal))block+=Environment.NewLine;
                 blocks.Add(block);
