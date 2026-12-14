@@ -20,6 +20,7 @@ public partial class MainWindow
     private readonly Dictionary<string, TextBox> _sectionSearch15 = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ICollectionView> _sectionViews15 = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ObservableCollection<IniKeyRow15>> _sectionRows15 = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Func<string, string, bool>> _sectionFilters15 = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (string Path, string Hash)> _sectionSnapshots15 = new(StringComparer.Ordinal);
     private TextBox? _extraCfgEditor15;
     private TextBox? _detailsEditor15;
@@ -39,6 +40,9 @@ public partial class MainWindow
     {
         var root = new DockPanel { Margin = new Thickness(10) };
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
+        var add = new Button { Content = "＋ ДОБАВИТЬ ПАРАМЕТР", Margin = new Thickness(0,0,6,0) };
+        add.Click += (_, _) => AddIniKey15(category);
+        actions.Children.Add(add);
         var save = new Button { Content = "СОХРАНИТЬ " + category, Background = (System.Windows.Media.Brush)FindResource("AccentBrush") };
         save.Click += (_, _) => SaveIniCategory15(category);
         var reload = new Button { Content = "ПЕРЕЧИТАТЬ" };
@@ -66,6 +70,7 @@ public partial class MainWindow
         }
         root.Children.Add(grid);
         _sectionGrids15[category] = grid;
+        _sectionFilters15[category] = filter;
         if (category == "ADVANCED")
         {
             var rawTabs = new TabControl { MinHeight = 240, Margin = new Thickness(0,10,0,0) };
@@ -187,6 +192,56 @@ public partial class MainWindow
         };
         _sectionViews15[category] = view;
         grid.ItemsSource = view;
+    }
+
+    private void AddIniKey15(string category)
+    {
+        var path = SelectedPresetCfg;
+        if (path == null || !File.Exists(path) || !_sectionRows15.TryGetValue(category, out var rows)) return;
+        var sections = PresetWorkspace.ReadIniSections(path).Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (sections.Length == 0)
+        {
+            MessageBox.Show(_language == "en" ? "The preset has no INI sections yet." : "В INI-файле пока нет разделов.");
+            return;
+        }
+        var selectedSection = (_sectionGrids15[category].SelectedItem as IniKeyRow15)?.Section ?? sections[0];
+        var section = Microsoft.VisualBasic.Interaction.InputBox(
+            (_language == "en" ? "Existing section name (choose one): " : "Имя существующего раздела (выбери один): ") + string.Join(", ", sections),
+            _language == "en" ? "Add setting — section" : "Добавить параметр — раздел", selectedSection).Trim();
+        if (section.Length == 0) return;
+        if (!sections.Contains(section, StringComparer.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(_language == "en" ? "Create settings only inside an existing INI section." : "Добавлять параметры можно только в существующий раздел INI.");
+            return;
+        }
+        var key = Microsoft.VisualBasic.Interaction.InputBox(
+            _language == "en" ? "INI key name:" : "Имя ключа INI:",
+            _language == "en" ? "Add setting — key" : "Добавить параметр — ключ", "").Trim();
+        if (key.Length == 0) return;
+        if (key.Contains('=') || key.Contains('[') || key.Contains(']') || key.Any(char.IsWhiteSpace))
+        {
+            MessageBox.Show(_language == "en" ? "Key names cannot contain spaces, '=', '[' or ']'." : "Имя ключа не должно содержать пробелы, '=', '[' или ']'.");
+            return;
+        }
+        if (!_sectionFilters15.TryGetValue(category, out var belongs) || !belongs(section, key))
+        {
+            MessageBox.Show(_language == "en"
+                ? "This key does not belong to the selected editor category. Choose a key for " + category + "."
+                : "Этот ключ не относится к выбранной категории редактора. Выбери параметр для " + category + ".");
+            return;
+        }
+        if (rows.Any(x => x.Section.Equals(section, StringComparison.OrdinalIgnoreCase) && x.Key.Equals(key, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(_language == "en" ? "This key is already present in the editor." : "Этот ключ уже есть в редакторе.");
+            return;
+        }
+        var value = Microsoft.VisualBasic.Interaction.InputBox(
+            _language == "en" ? "Initial value (leave empty to use the server default):" : "Начальное значение (оставь пустым для значения сервера по умолчанию):",
+            _language == "en" ? "Add setting — value" : "Добавить параметр — значение", "");
+        rows.Add(new IniKeyRow15(section, key, value, DescribeIniKey15(section, key, _language == "en")));
+        _sectionViews15[category].Refresh();
+        _sectionGrids15[category].SelectedItem = rows.Last();
+        _sectionGrids15[category].ScrollIntoView(rows.Last());
     }
 
     private void SaveIniCategory15(string category)
