@@ -293,7 +293,8 @@ public partial class MainWindow
         return s is "PRACTICE" or "QUALIFY" or "RACE" ||
             k.Contains("PRACTICE") || k.Contains("QUALIFY") || k.Contains("RACE") ||
             k.Contains("REGISTRATION") || k.Contains("PICKUP") || k.Contains("LOOP") ||
-            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT");
+            k.Contains("JOIN") || k.Contains("PIT") || k.Contains("REVERSED") || k.Contains("RESULT") ||
+            k is "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
     }
     private static bool IsAdvancedKey15(string section, string key)
     {
@@ -303,6 +304,11 @@ public partial class MainWindow
         // the fallback ADVANCED bucket prevents two editors from writing the same key.
         if (s == "SERVER" && k is "NAME" or "TRACK" or "CONFIG_TRACK" or "CARS" or
             "MAX_CLIENTS" or "PASSWORD" or "ADMIN_PASSWORD" or "UDP_PORT" or "TCP_PORT" or "HTTP_PORT")
+            return false;
+
+        // Explicit category matches take precedence over the broad CSP/CM fallback.
+        if (IsRulesKey15(section, key) || IsConditionsKey15(section, key) ||
+            IsSessionsKey15(section, key) || IsDetailsKey15(section, key))
             return false;
 
         return s.Contains("FTP") || s.Contains("PLUGIN") || s.Contains("CM_") ||
