@@ -1,4 +1,5 @@
 using System.IO;
+using System.Globalization;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -191,6 +192,19 @@ public partial class MainWindow
         try
         {
             grid.CommitEdit(DataGridEditingUnit.Cell, true); grid.CommitEdit(DataGridEditingUnit.Row, true);
+            if (_sectionRows15.TryGetValue(category, out var validationRows))
+            {
+                foreach (var row in validationRows)
+                {
+                    if (!IsNumericIniKey15(row.Key) || string.IsNullOrWhiteSpace(row.Value)) continue;
+                    if (!double.TryParse(row.Value.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
+                    {
+                        MessageBox.Show($"Параметр [{row.Section}] {row.Key} должен содержать число. Используй точку для десятичной части.",
+                            "Проверка настроек", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+                }
+            }
             _workspace.BackupPreset(SelectedPresetPath!);
             var text = File.ReadAllText(path);
             // Save the complete category collection, not the filtered view: search must never
@@ -222,6 +236,14 @@ public partial class MainWindow
         }
         catch (Exception ex) { MessageBox.Show("Ошибка сохранения " + fileName + ": " + ex.Message); }
     }
+
+    private static bool IsNumericIniKey15(string key) => key.ToUpperInvariant() is
+        "FUEL_RATE" or "DAMAGE_MULTIPLIER" or "TYRE_WEAR_RATE" or "SUN_ANGLE" or "TIME_OF_DAY_MULT" or
+        "TIME" or "WAIT_TIME" or "LAPS" or "DURATION" or "ALLOWED_TYRES_OUT" or "MAX_CONTACTS_PER_KM" or
+        "MAX_BALLAST" or "MAX_BALLAST_KG" or "KICK_QUORUM" or "VOTING_QUORUM" or
+        "BASE_TEMPERATURE_AMBIENT" or "BASE_TEMPERATURE_ROAD" or "VARIATION_AMBIENT" or "VARIATION_ROAD" or
+        "WIND_BASE_SPEED_MIN" or "WIND_BASE_SPEED_MAX" or "WIND_BASE_DIRECTION" or "WIND_VARIATION_DIRECTION" or
+        "SESSION_START" or "SESSION_TRANSFER" or "LAP_GAIN" or "RANDOMNESS";
 
     private static string DescribeIniKey15(string section, string key, bool english)
     {
