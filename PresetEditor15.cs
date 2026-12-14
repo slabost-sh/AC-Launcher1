@@ -244,6 +244,33 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show("Ошибка резервного копирования: " + ex.Message); }
     }
 
+    private void RestorePresetFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPresetPath == null) return;
+        var backups = _workspace.ListBackups(Path.GetFileName(SelectedPresetPath));
+        var latest = backups.FirstOrDefault();
+        var choices = string.Join(Environment.NewLine, backups.Take(8).Select(x => x.Created.ToString("yyyy-MM-dd HH:mm:ss") + "  " + x.Directory));
+        var backup = Microsoft.VisualBasic.Interaction.InputBox(
+            "Последние резервные копии:" + Environment.NewLine + choices + Environment.NewLine + Environment.NewLine + "Путь к папке копии:",
+            "Восстановить отдельный файл", latest?.Directory ?? "");
+        if (string.IsNullOrWhiteSpace(backup)) return;
+        var relative = Microsoft.VisualBasic.Interaction.InputBox(
+            "Относительный путь файла внутри копии, например server_cfg.ini или extra_cfg.yml:",
+            "Выбрать файл для восстановления", "server_cfg.ini");
+        if (string.IsNullOrWhiteSpace(relative)) return;
+        var answer = MessageBox.Show("Восстановить файл «" + relative + "»? Текущий пресет сначала будет сохранён целиком.",
+            "Восстановление файла", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+        if (answer != MessageBoxResult.Yes) return;
+        try
+        {
+            _workspace.RestoreBackupFile(backup, relative, SelectedPresetPath);
+            LoadPresetEditor();
+            OnPresetSelected15();
+            MessageBox.Show("Файл восстановлен.");
+        }
+        catch (Exception ex) { MessageBox.Show("Не удалось восстановить файл: " + ex.Message); }
+    }
+
     private void RestorePresetBackup_Click(object sender, RoutedEventArgs e)
     {
         if (SelectedPresetPath == null) return;
