@@ -705,9 +705,19 @@ public partial class MainWindow : System.Windows.Window
         Process.Start(new ProcessStartInfo("explorer.exe", root) { UseShellExecute = true });
     }
 
-    private void OpenSelectedPreset_Click(object sender, System.Windows.RoutedEventArgs e)
+    private void OpenSelectedPreset_Click(object sender, System.Windows.RoutedEventArgs e) => OpenSelectedPreset();
+
+    private void PresetsList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => OpenSelectedPreset();
+
+    private void OpenSelectedPreset()
     {
         if (PresetsList.SelectedItem is not PresetFolder preset) return;
+        if (!Directory.Exists(preset.FullPath))
+        {
+            MessageBox.Show("Папка пресета больше не существует. Обнови каталог.");
+            RefreshPresets(showMessages: false);
+            return;
+        }
         Process.Start(new ProcessStartInfo("explorer.exe", preset.FullPath) { UseShellExecute = true });
     }
 
