@@ -360,10 +360,10 @@ public partial class MainWindow
             ("SERVER","TYRE_BLANKETS_ALLOWED","1"), ("SERVER","VIRTUAL_MIRROR_ALLOWED","1"),
             ("SERVER","FUEL_RATE","1"), ("SERVER","DAMAGE_MULTIPLIER","100"),
             ("SERVER","TYRE_WEAR_RATE","1"), ("SERVER","ALLOWED_TYRES_OUT","2"),
-            ("SERVER","MAX_BALLAST_KG"," massif0"), ("SERVER","MAX_CONTACTS_PER_KM","0"),
+            ("SERVER","MAX_CONTACTS_PER_KM","0"),
             ("SERVER","KICK_QUORUM","50"), ("SERVER","VOTING_QUORUM","50"),
             ("SERVER","START_RULE","0"), ("SERVER","RACE_GAS_PENALTY_DISABLED","0")
-        }.Where(x => x.Item3 != " massif0").ToArray(),
+        },
         "CONDITIONS" => new[]
         {
             ("DYNAMIC_TRACK","SESSION_START","80"), ("DYNAMIC_TRACK","SESSION_TRANSFER","90"),
