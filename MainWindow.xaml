@@ -119,7 +119,7 @@
         <DockPanel Grid.Row="2" Margin="4,12,0,0">
             <TextBlock Text="AC LAUNCHER • WPF • AI ДЛЯ МУЛЬТИПЛЕЕРА ПОКА НЕ РЕАЛИЗОВАН"
                        Foreground="{StaticResource MutedBrush}" FontSize="10"/>
-            <TextBlock DockPanel.Dock="Right" Text="Версия 1.2.0" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
+            <TextBlock DockPanel.Dock="Right" Text="Версия 1.2.1" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
         </DockPanel>
     </Grid>
 </Window>
