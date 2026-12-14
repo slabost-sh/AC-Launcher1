@@ -80,11 +80,6 @@
                             <StackPanel DockPanel.Dock="Top">
                                 <TextBlock Text="МОИ СЕРВЕРЫ" FontSize="18" FontWeight="Bold" Margin="4,2,4,8"/>
                                 <TextBlock x:Name="PresetsPathText" Text="Путь к server\\presets не найден" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="4,0,4,8"/>
-                                <Button Content="＋ ДОБАВИТЬ ПРЕСЕТ" Click="CreatePreset_Click"/>
-                                <WrapPanel>
-                                    <Button Content="КОПИРОВАТЬ" Click="DuplicatePreset_Click"/>
-                                    <Button Content="УДАЛИТЬ" Click="DeletePreset_Click"/>
-                                </WrapPanel>
                                 <Button Content="ОБНОВИТЬ СПИСОК" Click="RefreshPresets_Click"/>
                             </StackPanel>
                             <ListBox x:Name="PresetsList" SelectionChanged="PresetsList_SelectionChanged" MouseDoubleClick="PresetsList_MouseDoubleClick"
