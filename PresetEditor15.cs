@@ -1,5 +1,6 @@
 using System.IO;
 using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.Win32;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -19,6 +20,7 @@ public partial class MainWindow
     private readonly Dictionary<string, TextBox> _sectionSearch15 = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ICollectionView> _sectionViews15 = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ObservableCollection<IniKeyRow15>> _sectionRows15 = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string Path, string Hash)> _sectionSnapshots15 = new(StringComparer.Ordinal);
     private TextBox? _extraCfgEditor15;
     private TextBox? _detailsEditor15;
     private readonly Dictionary<string, TextBox> _rawPresetEditors15 = new(StringComparer.OrdinalIgnoreCase);
@@ -154,7 +156,7 @@ public partial class MainWindow
     {
         if (!_sectionGrids15.TryGetValue(category, out var grid)) return;
         var cfg = SelectedPresetCfg;
-        if (cfg == null || !File.Exists(cfg)) { grid.ItemsSource = null; return; }
+        if (cfg == null || !File.Exists(cfg)) { grid.ItemsSource = null; _sectionSnapshots15.Remove(category); return; }
         var rows = new ObservableCollection<IniKeyRow15>();
         foreach (var section in PresetWorkspace.ReadIniSections(cfg))
         foreach (var item in section.Items)
@@ -171,6 +173,7 @@ public partial class MainWindow
             if (include) rows.Add(new IniKeyRow15(section.Name, item.Key, item.Value, DescribeIniKey15(section.Name, item.Key, _language == "en")));
         }
         _sectionRows15[category] = rows;
+        _sectionSnapshots15[category] = (Path.GetFullPath(cfg), HashFile15(cfg));
         var view = CollectionViewSource.GetDefaultView(rows);
         view.Filter = item =>
         {
@@ -192,6 +195,18 @@ public partial class MainWindow
         try
         {
             grid.CommitEdit(DataGridEditingUnit.Cell, true); grid.CommitEdit(DataGridEditingUnit.Row, true);
+            if (_sectionSnapshots15.TryGetValue(category, out var snapshot) &&
+                string.Equals(snapshot.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(snapshot.Hash, HashFile15(path), StringComparison.Ordinal))
+            {
+                var message = _language == "en"
+                    ? "This preset file changed after it was loaded (possibly by Content Manager). Reload this category before saving? Choose No only if you intentionally want to overwrite those external changes."
+                    : "Файл пресета изменился после загрузки (возможно, его изменил Content Manager). Перечитать категорию перед сохранением? Выбирай «Нет» только если намеренно хочешь перезаписать внешние изменения.";
+                var answer = MessageBox.Show(message, _language == "en" ? "External changes detected" : "Обнаружены внешние изменения",
+                    MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Yes);
+                if (answer == MessageBoxResult.Yes) { LoadIniCategory15(category); return; }
+                if (answer != MessageBoxResult.No) return;
+            }
             if (_sectionRows15.TryGetValue(category, out var validationRows))
             {
                 foreach (var row in validationRows)
@@ -239,6 +254,8 @@ public partial class MainWindow
         }
         catch (Exception ex) { MessageBox.Show("Ошибка сохранения " + fileName + ": " + ex.Message); }
     }
+
+    private static string HashFile15(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 
     private static bool IsNumericIniKey15(string key) => key.ToUpperInvariant() is
         "FUEL_RATE" or "DAMAGE_MULTIPLIER" or "TYRE_WEAR_RATE" or "SUN_ANGLE" or "TIME_OF_DAY_MULT" or
