@@ -132,6 +132,8 @@ public partial class MainWindow
     {
         if (EntryGrid.Columns.Count > 8)
             EntryGrid.Columns[8].Header = _language == "en" ? "AI MODE*" : "РЕЖИМ AI*";
+        if (EntryGrid.Columns.Count > 9)
+            EntryGrid.Columns[9].Header = _language == "en" ? "CSP FLAGS" : "ФЛАГИ CSP";
         foreach (var grid in _sectionGrids15.Values)
         {
             if (grid.Columns.Count < 4) continue;
