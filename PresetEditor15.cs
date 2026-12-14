@@ -51,7 +51,8 @@ public partial class MainWindow
             HeadersVisibility = DataGridHeadersVisibility.Column, Margin = new Thickness(0,8,0,0),
             Background = (System.Windows.Media.Brush)FindResource("PanelBrush"), Foreground = (System.Windows.Media.Brush)FindResource("TextBrush") };
         grid.Columns.Add(new DataGridTextColumn { Header = "SECTION", Binding = new Binding(nameof(IniKeyRow15.Section)), IsReadOnly = true, Width = 150 });
-        grid.Columns.Add(new DataGridTextColumn { Header = "KEY", Binding = new Binding(nameof(IniKeyRow15.Key)), IsReadOnly = true, Width = 230 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "KEY", Binding = new Binding(nameof(IniKeyRow15.Key)), IsReadOnly = true, Width = 210 });
+        grid.Columns.Add(new DataGridTextColumn { Header = "DESCRIPTION", Binding = new Binding(nameof(IniKeyRow15.Description)), IsReadOnly = true, Width = 260 });
         grid.Columns.Add(new DataGridTextColumn { Header = "VALUE", Binding = new Binding(nameof(IniKeyRow15.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         if (category is "ADVANCED" or "DETAILS")
         {
@@ -94,11 +95,14 @@ public partial class MainWindow
     {
         foreach (var grid in _sectionGrids15.Values)
         {
-            if (grid.Columns.Count < 3) continue;
+            if (grid.Columns.Count < 4) continue;
             grid.Columns[0].Header = _language == "en" ? "SECTION" : "РАЗДЕЛ";
             grid.Columns[1].Header = _language == "en" ? "KEY" : "КЛЮЧ";
-            grid.Columns[2].Header = _language == "en" ? "VALUE" : "ЗНАЧЕНИЕ";
+            grid.Columns[2].Header = _language == "en" ? "DESCRIPTION" : "ОПИСАНИЕ";
+            grid.Columns[3].Header = _language == "en" ? "VALUE" : "ЗНАЧЕНИЕ";
         }
+        foreach (var rows in _sectionRows15.Values)
+            foreach (var row in rows) row.Description = DescribeIniKey15(row.Section, row.Key, _language == "en");
     }
 
     private void OnPresetSelected15()
@@ -133,7 +137,7 @@ public partial class MainWindow
                 "DETAILS" => IsDetailsKey15(section.Name, item.Key),
                 _ => false
             };
-            if (include) rows.Add(new IniKeyRow15(section.Name, item.Key, item.Value));
+            if (include) rows.Add(new IniKeyRow15(section.Name, item.Key, item.Value, DescribeIniKey15(section.Name, item.Key, _language == "en")));
         }
         _sectionRows15[category] = rows;
         var view = CollectionViewSource.GetDefaultView(rows);
@@ -189,6 +193,49 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show("Ошибка сохранения " + fileName + ": " + ex.Message); }
     }
 
+    private static string DescribeIniKey15(string section, string key, bool english)
+    {
+        var k = key.ToUpperInvariant();
+        var ru = k switch
+        {
+            "NAME" => "Название сервера или сессии", "TRACK" => "Идентификатор папки трассы",
+            "CONFIG_TRACK" => "Конфигурация трассы", "CARS" => "Разрешённые модели автомобилей",
+            "MAX_CLIENTS" => "Максимальное число игроков", "PASSWORD" => "Пароль для входа",
+            "ADMIN_PASSWORD" => "Пароль администратора", "UDP_PORT" => "UDP-порт игрового трафика",
+            "TCP_PORT" => "TCP-порт сервера", "HTTP_PORT" => "HTTP-порт сервера",
+            "ABS_ALLOWED" => "Разрешить ABS", "TC_ALLOWED" => "Разрешить контроль тяги",
+            "STABILITY_ALLOWED" => "Разрешить стабилизацию", "AUTOCLUTCH_ALLOWED" => "Разрешить автоматическое сцепление",
+            "TYRE_BLANKETS_ALLOWED" => "Разрешить прогрев шин", "VIRTUAL_MIRROR_ALLOWED" => "Разрешить виртуальное зеркало",
+            "FUEL_RATE" => "Множитель расхода топлива", "DAMAGE_MULTIPLIER" => "Множитель повреждений",
+            "TYRE_WEAR_RATE" => "Множитель износа шин", "SUN_ANGLE" => "Положение солнца",
+            "TIME_OF_DAY_MULT" => "Скорость изменения времени суток", "PICKUP_MODE_ENABLED" => "Режим свободного выбора автомобиля",
+            "LOCKED_ENTRY_LIST" => "Заблокировать список участников", "LOOP_MODE" => "Повторять расписание сессий",
+            "TIME" => "Продолжительность сессии", "IS_OPEN" => "Разрешить подключение во время сессии",
+            "WAIT_TIME" => "Задержка перед стартом", "LAPS" => "Лимит кругов", "DURATION" => "Лимит времени",
+            "REVERSED_GRID" => "Обратная стартовая решётка", "MAX_BALLAST" => "Максимальный балласт",
+            "MAX_CONTACTS_PER_KM" => "Лимит контактов на километр", _ => "Параметр конфигурации сервера"
+        };
+        if (!english) return ru;
+        return k switch
+        {
+            "NAME" => "Server or session name", "TRACK" => "Track folder identifier",
+            "CONFIG_TRACK" => "Track configuration", "CARS" => "Allowed car models",
+            "MAX_CLIENTS" => "Maximum players", "PASSWORD" => "Join password",
+            "ADMIN_PASSWORD" => "Administrator password", "UDP_PORT" => "Game traffic UDP port",
+            "TCP_PORT" => "Server TCP port", "HTTP_PORT" => "Server HTTP port",
+            "ABS_ALLOWED" => "Allow ABS", "TC_ALLOWED" => "Allow traction control",
+            "STABILITY_ALLOWED" => "Allow stability control", "AUTOCLUTCH_ALLOWED" => "Allow automatic clutch",
+            "TYRE_BLANKETS_ALLOWED" => "Allow tyre blankets", "VIRTUAL_MIRROR_ALLOWED" => "Allow virtual mirror",
+            "FUEL_RATE" => "Fuel consumption multiplier", "DAMAGE_MULTIPLIER" => "Damage multiplier",
+            "TYRE_WEAR_RATE" => "Tyre wear multiplier", "SUN_ANGLE" => "Sun position",
+            "TIME_OF_DAY_MULT" => "Time progression multiplier", "PICKUP_MODE_ENABLED" => "Enable pickup mode",
+            "LOCKED_ENTRY_LIST" => "Lock entry list", "LOOP_MODE" => "Loop session schedule",
+            "TIME" => "Session duration", "IS_OPEN" => "Allow joining during session",
+            "WAIT_TIME" => "Pre-session delay", "LAPS" => "Lap limit", "DURATION" => "Time limit",
+            "REVERSED_GRID" => "Reverse starting grid", "MAX_BALLAST" => "Maximum ballast",
+            "MAX_CONTACTS_PER_KM" => "Contacts per kilometre limit", _ => "Server configuration parameter"
+        };
+    }
     private static bool IsRulesKey15(string section, string key)
     {
         var k = key.ToUpperInvariant();
@@ -313,9 +360,10 @@ public partial class MainWindow
     }
 }
 
-public sealed class IniKeyRow15(string section, string key, string value)
+public sealed class IniKeyRow15(string section, string key, string value, string description)
 {
     public string Section { get; } = section;
     public string Key { get; } = key;
+    public string Description { get; set; } = description;
     public string Value { get; set; } = value;
 }
