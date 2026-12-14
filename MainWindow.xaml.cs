@@ -87,11 +87,12 @@ public partial class MainWindow : System.Windows.Window
         _languageReady = true;
     }
 
-    private static IEnumerable<object> WalkLogical(object root)
+    private static IEnumerable<object> WalkLogical(System.Windows.DependencyObject root)
     {
         yield return root;
         foreach (var child in System.Windows.LogicalTreeHelper.GetChildren(root).Cast<object>())
-            foreach (var nested in WalkLogical(child)) yield return nested;
+            if (child is System.Windows.DependencyObject dependencyChild)
+                foreach (var nested in WalkLogical(dependencyChild)) yield return nested;
     }
 
     private void LanguageBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
