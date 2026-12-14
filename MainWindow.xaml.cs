@@ -701,6 +701,8 @@ public partial class MainWindow : System.Windows.Window
 
     private readonly System.Collections.ObjectModel.ObservableCollection<EntryRow> _entryRows = new();
     private System.ComponentModel.ICollectionView? _entryRowsView;
+    private (string Path, string Hash)? _mainPresetSnapshot15;
+    private (string Path, string Hash)? _entryPresetSnapshot15;
     private string? SelectedPresetPath => (PresetsList.SelectedItem as PresetFolder)?.FullPath;
     private string? SelectedPresetCfg => SelectedPresetPath == null ? null : Path.Combine(SelectedPresetPath, "server_cfg.ini");
 
@@ -717,8 +719,11 @@ public partial class MainWindow : System.Windows.Window
         EditTcpPort.Text=ReadIniValue(path,"SERVER","TCP_PORT");
         EditHttpPort.Text=ReadIniValue(path,"SERVER","HTTP_PORT");
         EditPassword.Text=ReadIniValue(path,"SERVER","PASSWORD");
+        _mainPresetSnapshot15 = (Path.GetFullPath(path), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
         _entryRows.Clear();
         var entry=Path.Combine(SelectedPresetPath!,"entry_list.ini");
+        _entryPresetSnapshot15 = (Path.GetFullPath(entry), File.Exists(entry)
+            ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(entry))) : "<missing>");
         if(File.Exists(entry))
         {
             var raw=File.ReadAllText(entry);
@@ -772,9 +777,20 @@ public partial class MainWindow : System.Windows.Window
     {
         var path=SelectedPresetCfg;if(path==null||!File.Exists(path)){MessageBox.Show("Сначала выбери пресет.");return;}
         if(!int.TryParse(EditMaxClients.Text,out var n)||n<1||n>128){MessageBox.Show("Максимум игроков: число от 1 до 128.");return;}
+        var currentHash = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+        if (_mainPresetSnapshot15 is { } snapshot && string.Equals(snapshot.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(snapshot.Hash, currentHash, StringComparison.Ordinal))
+        {
+            var answer = MessageBox.Show(_language == "en"
+                ? "server_cfg.ini changed outside the launcher after it was loaded. Reload MAIN instead of overwriting those changes?"
+                : "server_cfg.ini изменился вне лаунчера после загрузки. Перечитать MAIN вместо перезаписи этих изменений?",
+                _language == "en" ? "External changes detected" : "Обнаружены внешние изменения",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes);
+            if (answer == MessageBoxResult.Yes) { LoadPresetEditor(); return; }
+        }
         foreach(var portText in new[]{EditUdpPort.Text,EditTcpPort.Text,EditHttpPort.Text})
             if(!string.IsNullOrWhiteSpace(portText)&&(!int.TryParse(portText,out var port)||port<1||port>65535)){MessageBox.Show("Порты должны быть числами от 1 до 65535.");return;}
-        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
+        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));_mainPresetSnapshot15=(Path.GetFullPath(path),Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
     }
     private static string SetIniValue(string text,string section,string key,string value)
         => PresetWorkspace.SetIniValue(text,section,key,value);
@@ -830,6 +846,36 @@ public partial class MainWindow : System.Windows.Window
         var path=Path.Combine(SelectedPresetPath,"entry_list.ini");
         try
         {
+            var currentEntryHash = File.Exists(path) ? Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))) : "<missing>";
+            if (_entryPresetSnapshot15 is { } entrySnapshot && string.Equals(entrySnapshot.Path, Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(entrySnapshot.Hash, currentEntryHash, StringComparison.Ordinal))
+            {
+                var answer = MessageBox.Show(_language == "en"
+                    ? "entry_list.ini changed outside the launcher after it was loaded. Reload the entry list instead of overwriting those changes?"
+                    : "entry_list.ini изменился вне лаунчера после загрузки. Перечитать список участников вместо перезаписи этих изменений?",
+                    _language == "en" ? "External changes detected" : "Обнаружены внешние изменения",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.Yes);
+                if (answer == MessageBoxResult.Yes) { LoadPresetEditor(); return; }
+            }
+            foreach (var row in _entryRows)
+            {
+                if (string.IsNullOrWhiteSpace(row.Model))
+                {
+                    MessageBox.Show(_language == "en" ? "Every entry must have a car MODEL." : "У каждой записи должна быть указана MODEL автомобиля.");
+                    return;
+                }
+                if (!int.TryParse(string.IsNullOrWhiteSpace(row.Ballast) ? "0" : row.Ballast, out var ballast) || ballast < 0 ||
+                    !int.TryParse(string.IsNullOrWhiteSpace(row.Restrictor) ? "0" : row.Restrictor, out var restrictor) || restrictor < 0)
+                {
+                    MessageBox.Show(_language == "en" ? "BALLAST and RESTRICTOR must be non-negative whole numbers." : "BALLAST и RESTRICTOR должны быть целыми неотрицательными числами.");
+                    return;
+                }
+                if (!new[] { "none", "auto", "fixed" }.Contains((row.AiMode ?? "none").Trim(), StringComparer.OrdinalIgnoreCase))
+                {
+                    MessageBox.Show(_language == "en" ? "AI mode must be none, auto or fixed." : "Режим AI должен быть none, auto или fixed.");
+                    return;
+                }
+            }
             var original=File.Exists(path)?File.ReadAllText(path):"";
             var matches=System.Text.RegularExpressions.Regex.Matches(original,@"(?ms)^\s*\[CAR_\d+\]\s*.*?(?=^\s*\[|\z)");
             var blocks=new List<string>();
@@ -868,6 +914,7 @@ public partial class MainWindow : System.Windows.Window
             }
             _workspace.BackupPreset(SelectedPresetPath);
             File.WriteAllText(path,output.ToString(),new UTF8Encoding(false));
+            _entryPresetSnapshot15 = (Path.GetFullPath(path), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
             Log("Сохранён entry_list.ini выбранного пресета с сохранением неизвестных полей.");
             MessageBox.Show("Список машин сохранён. Неизвестные параметры и комментарии исходных CAR-секций сохранены.");
             LoadPresetEditor();
