@@ -121,6 +121,8 @@ public partial class MainWindow
     }
     private void ApplyPresetEditorLanguage15()
     {
+        if (EntryGrid.Columns.Count > 8)
+            EntryGrid.Columns[8].Header = _language == "en" ? "AI MODE*" : "РЕЖИМ AI*";
         foreach (var grid in _sectionGrids15.Values)
         {
             if (grid.Columns.Count < 4) continue;
