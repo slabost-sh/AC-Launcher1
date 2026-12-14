@@ -276,7 +276,8 @@ public partial class MainWindow
     {
         var k = key.ToUpperInvariant();
         return k.Contains("DESCRIPTION") || k.Contains("DETAIL") || k.Contains("DOWNLOAD") ||
-            k.Contains("CONTENT") || k.Contains("ID");
+            k.Contains("CONTENT") || k.Equals("ID", StringComparison.Ordinal) ||
+            k.EndsWith("_ID", StringComparison.Ordinal);
     }
 
     private void CreatePreset_Click(object sender, RoutedEventArgs e)
