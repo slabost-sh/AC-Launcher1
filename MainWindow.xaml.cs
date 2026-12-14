@@ -871,10 +871,15 @@ public partial class MainWindow : System.Windows.Window
             var staged=new[]{"server_cfg.ini","entry_list.ini","extra_cfg.yml","csp_extra_options.ini","data_track_params.ini"};
             foreach(var name in staged)
             {
-                var src=Path.Combine(p.FullPath,name);if(!File.Exists(src))continue;
+                var src=Path.Combine(p.FullPath,name);
                 var dst=Path.Combine(cfg,name);
-                if(File.Exists(dst)){Directory.CreateDirectory(backupDir);File.Copy(dst,Path.Combine(backupDir,name),true);}
-                File.Copy(src,dst,true);
+                if(File.Exists(dst))
+                {
+                    Directory.CreateDirectory(backupDir);
+                    File.Copy(dst,Path.Combine(backupDir,name),true);
+                    if(!File.Exists(src)){File.Delete(dst);continue;}
+                }
+                if(File.Exists(src))File.Copy(src,dst,true);
             }
             StartServerProcess(exe);
             Log("Запущен пресет "+p.FolderName+"; в cfg активированы основные INI/YAML/CSP-файлы.");
