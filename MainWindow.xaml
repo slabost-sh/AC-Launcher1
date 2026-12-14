@@ -138,6 +138,21 @@
                 </StackPanel>
             </TabItem>
         </TabControl>
+        <!-- Hidden compatibility controls retained for legacy code paths. -->
+        <StackPanel Visibility="Collapsed">
+            <ListBox x:Name="ServersList"/>
+            <TextBox x:Name="ServerNameBox"/>
+            <ComboBox x:Name="TrackBox"/>
+            <TextBlock x:Name="TracksCountText"/>
+            <TextBox x:Name="LayoutBox"/>
+            <TextBox x:Name="SlotsBox"/>
+            <TextBox x:Name="PracticeBox"/>
+            <TextBox x:Name="QualifyingBox"/>
+            <TextBox x:Name="LapsBox"/>
+            <PasswordBox x:Name="PasswordBox"/>
+            <ListBox x:Name="CarsList"/>
+            <TextBlock x:Name="CarsCountText"/>
+        </StackPanel>
         <DockPanel Grid.Row="2" Margin="4,12,0,0">
             <TextBlock Text="AC LAUNCHER • WPF • AI ДЛЯ МУЛЬТИПЛЕЕРА ПОКА НЕ РЕАЛИЗОВАН"
                        Foreground="{StaticResource MutedBrush}" FontSize="10"/>
