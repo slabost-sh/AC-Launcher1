@@ -24,6 +24,7 @@ public partial class MainWindow
     private readonly Dictionary<string, (string Path, string Hash)> _sectionSnapshots15 = new(StringComparer.Ordinal);
     private TextBox? _extraCfgEditor15;
     private TextBox? _detailsEditor15;
+    private (string Path, string Hash)? _detailsJsonSnapshot15;
     private readonly Dictionary<string, TextBox> _rawPresetEditors15 = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (string Path, string Hash)> _rawPresetSnapshots15 = new(StringComparer.OrdinalIgnoreCase);
 
@@ -91,10 +92,13 @@ public partial class MainWindow
         if (category == "DETAILS")
         {
             var detailPanel = new StackPanel { Margin = new Thickness(0,10,0,0) };
-            detailPanel.Children.Add(new TextBlock { Text = "cm_content • JSON содержимого пресета (только просмотр)", FontWeight = FontWeights.Bold });
-            _detailsEditor15 = new TextBox { AcceptsReturn = true, IsReadOnly = true, TextWrapping = TextWrapping.NoWrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            detailPanel.Children.Add(new TextBlock { Text = "cm_content • JSON содержимого пресета", FontWeight = FontWeights.Bold });
+            _detailsEditor15 = new TextBox { AcceptsReturn = true, IsReadOnly = false, TextWrapping = TextWrapping.NoWrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 150, MaxHeight = 210, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
             detailPanel.Children.Add(_detailsEditor15);
+            var saveDetails = new Button { Content = "СОХРАНИТЬ content.json", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0,6,0,0) };
+            saveDetails.Click += (_, _) => SaveCmContentJson15();
+            detailPanel.Children.Add(saveDetails);
             DockPanel.SetDock(detailPanel, Dock.Bottom); root.Children.Add(detailPanel);
         }
         host.Content = root;
@@ -157,8 +161,12 @@ public partial class MainWindow
             pair.Value.Text = File.Exists(rawPath) ? File.ReadAllText(rawPath) : "";
             _rawPresetSnapshots15[pair.Key] = (rawPath, File.Exists(rawPath) ? HashFile15(rawPath) : "<missing>");
         }
-        var json = Path.Combine(folder, "cm_content", "content.json");
-        if (_detailsEditor15 != null) _detailsEditor15.Text = File.Exists(json) ? File.ReadAllText(json) : "Файл cm_content/content.json отсутствует.";
+        var json = Path.GetFullPath(Path.Combine(folder, "cm_content", "content.json"));
+        if (_detailsEditor15 != null)
+        {
+            _detailsEditor15.Text = File.Exists(json) ? File.ReadAllText(json) : "";
+            _detailsJsonSnapshot15 = (json, File.Exists(json) ? HashFile15(json) : "<missing>");
+        }
     }
 
     private void LoadIniCategory15(string category)
@@ -347,6 +355,44 @@ public partial class MainWindow
             MessageBox.Show(fileName + " сохранён. Перед записью создана полная резервная копия пресета.");
         }
         catch (Exception ex) { MessageBox.Show("Ошибка сохранения " + fileName + ": " + ex.Message); }
+    }
+
+    private void SaveCmContentJson15()
+    {
+        var folder = SelectedPresetPath;
+        if (folder == null || _detailsEditor15 == null) return;
+        var path = Path.GetFullPath(Path.Combine(folder, "cm_content", "content.json"));
+        try
+        {
+            using (System.Text.Json.JsonDocument.Parse(_detailsEditor15.Text)) { }
+            var currentHash = File.Exists(path) ? HashFile15(path) : "<missing>";
+            if (_detailsJsonSnapshot15 is { } snapshot &&
+                string.Equals(snapshot.Path, path, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(snapshot.Hash, currentHash, StringComparison.Ordinal))
+            {
+                var answer = MessageBox.Show(
+                    _language == "en"
+                        ? "content.json changed on disk after it was loaded. Reload it before saving? Choose No only to overwrite those external changes."
+                        : "content.json изменился на диске после загрузки. Перечитать его перед сохранением? Выбирай «Нет» только для намеренной перезаписи внешних изменений.",
+                    _language == "en" ? "External changes detected" : "Обнаружены внешние изменения",
+                    MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Yes);
+                if (answer == MessageBoxResult.Yes) { OnPresetSelected15(); return; }
+                if (answer != MessageBoxResult.No) return;
+            }
+            _workspace.BackupPreset(folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, _detailsEditor15.Text, new UTF8Encoding(false));
+            _detailsJsonSnapshot15 = (path, HashFile15(path));
+            Log("Сохранён cm_content/content.json выбранного пресета.");
+            MessageBox.Show(_language == "en"
+                ? "content.json saved. A full preset backup was created first."
+                : "content.json сохранён. Перед записью создана полная резервная копия пресета.");
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            MessageBox.Show((_language == "en" ? "Invalid JSON: " : "Некорректный JSON: ") + ex.Message);
+        }
+        catch (Exception ex) { MessageBox.Show((_language == "en" ? "Could not save content.json: " : "Не удалось сохранить content.json: ") + ex.Message); }
     }
 
     private static string HashFile15(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
