@@ -2,6 +2,10 @@
 
 Русскоязычный Windows-лаунчер для управления сервером Assetto Corsa.
 
+## Editor safety checks
+
+The MAIN, ENTRY LIST, INI category, and raw CSP/AssettoServer editors compare the on-disk file with the version loaded into the editor before saving. If Content Manager or another tool changed a file externally, the launcher offers to reload it; overwriting is an explicit choice. ENTRY LIST also validates that each car has a MODEL, BALLAST and RESTRICTOR are non-negative whole numbers, and AI mode is one of `none`, `auto`, or `fixed`. INI numeric fields are parsed with invariant decimal notation before writing.
+
 ## Обновления
 
 Публичные сборки распространяются через GitHub Releases. Лаунчер проверяет актуальную версию по последнему опубликованному релизу и загружает установочный архив или исполняемый файл из его assets.
