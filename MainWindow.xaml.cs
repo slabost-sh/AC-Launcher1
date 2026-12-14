@@ -912,17 +912,25 @@ public partial class MainWindow : System.Windows.Window
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (allowedCars.Count == 0) warnings.Add(T("В SERVER/CARS не указаны разрешённые модели машин.", "No allowed car models are listed in SERVER/CARS."));
-        if (AcPath is { Length: > 0 } acPath)
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverContent = Path.Combine(serverRoot, "content");
+        var clientContent = string.IsNullOrWhiteSpace(AcPath) ? "" : Path.Combine(AcPath, "content");
+        // Prefer the Dedicated Server's own content tree: the client installation can
+        // contain cars/tracks that are not actually installed for the server.
+        var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
+        if (Directory.Exists(contentRoot))
         {
-            var tracksRoot = Path.Combine(acPath, "content", "tracks");
+            var tracksRoot = Path.Combine(contentRoot, "tracks");
             if (track.Length == 0 || !Directory.Exists(Path.Combine(tracksRoot, track)))
-                warnings.Add(T("Трасса «" + (track.Length == 0 ? "(пусто)" : track) + "» не найдена в установленном контенте Assetto Corsa.", "Track '" + (track.Length == 0 ? "(empty)" : track) + "' was not found in the installed Assetto Corsa content."));
+                warnings.Add(T("Трасса «" + (track.Length == 0 ? "(пусто)" : track) + "» не найдена в контенте сервера.", "Track '" + (track.Length == 0 ? "(empty)" : track) + "' was not found in the server content."));
             else if (layout.Length > 0 && !Directory.Exists(Path.Combine(tracksRoot, track, "configs", layout)))
                 warnings.Add(T("Конфигурация трассы «" + layout + "» не найдена в папке трассы.", "Track layout '" + layout + "' was not found in the track folder."));
-            var carsRoot = Path.Combine(acPath, "content", "cars");
+            var carsRoot = Path.Combine(contentRoot, "cars");
             foreach (var car in allowedCars.Where(name => !Directory.Exists(Path.Combine(carsRoot, name))))
-                warnings.Add(T("Разрешённая машина «" + car + "» не установлена локально.", "Allowed car '" + car + "' is not installed locally."));
+                warnings.Add(T("Разрешённая машина «" + car + "» не установлена в контенте сервера.", "Allowed car '" + car + "' is not installed in the server content."));
         }
+        else
+            warnings.Add(T("Не найдена папка content сервера или игры; наличие трассы и машин проверить нельзя.", "Could not find the server or game content folder; track and car installation cannot be verified."));
         var entryPath = Path.Combine(presetPath, "entry_list.ini");
         if (File.Exists(entryPath))
         {
