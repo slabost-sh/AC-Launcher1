@@ -181,6 +181,16 @@ public partial class MainWindow
             };
             if (include) rows.Add(new IniKeyRow15(section.Name, item.Key, item.Value, DescribeIniKey15(section.Name, item.Key, _language == "en")));
         }
+        // Show documented/common controls even when a preset omits their keys.
+        // Virtual rows are not written unless the user changes their value.
+        var existing = rows.Select(x => x.Section + "\\0" + x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in GetCategoryDefaults15(category))
+        {
+            var identity = item.Section + "\\0" + item.Key;
+            if (existing.Add(identity))
+                rows.Add(new IniKeyRow15(item.Section, item.Key, item.Value,
+                    DescribeIniKey15(item.Section, item.Key, _language == "en")) { IsVirtual = true, InitialValue = item.Value });
+        }
         _sectionRows15[category] = rows;
         _sectionSnapshots15[category] = (Path.GetFullPath(cfg), HashFile15(cfg));
         var view = CollectionViewSource.GetDefaultView(rows);
@@ -287,7 +297,11 @@ public partial class MainWindow
             // Save the complete category collection, not the filtered view: search must never
             // cause hidden rows to be skipped when committing edits.
             if (_sectionRows15.TryGetValue(category, out var rows))
-                foreach (var row in rows) text = PresetWorkspace.SetIniValue(text, row.Section, row.Key, row.Value ?? "");
+                foreach (var row in rows)
+                {
+                    if (row.IsVirtual && string.Equals(row.Value ?? "", row.InitialValue, StringComparison.Ordinal)) continue;
+                    text = PresetWorkspace.SetIniValue(text, row.Section, row.Key, row.Value ?? "");
+                }
             File.WriteAllText(path, text, new UTF8Encoding(false));
             Log("Сохранён раздел " + category + " в " + Path.GetFileName(SelectedPresetPath));
             MessageBox.Show("Параметры " + category + " сохранены. Создана резервная копия всей папки пресета.");
@@ -336,6 +350,50 @@ public partial class MainWindow
     }
 
     private static string HashFile15(string path) => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+
+    private static (string Section, string Key, string Value)[] GetCategoryDefaults15(string category) => category switch
+    {
+        "RULES" => new[]
+        {
+            ("SERVER","ABS_ALLOWED","1"), ("SERVER","TC_ALLOWED","1"),
+            ("SERVER","STABILITY_ALLOWED","0"), ("SERVER","AUTOCLUTCH_ALLOWED","0"),
+            ("SERVER","TYRE_BLANKETS_ALLOWED","1"), ("SERVER","VIRTUAL_MIRROR_ALLOWED","1"),
+            ("SERVER","FUEL_RATE","1"), ("SERVER","DAMAGE_MULTIPLIER","100"),
+            ("SERVER","TYRE_WEAR_RATE","1"), ("SERVER","ALLOWED_TYRES_OUT","2"),
+            ("SERVER","MAX_BALLAST_KG"," massif0"), ("SERVER","MAX_CONTACTS_PER_KM","0"),
+            ("SERVER","KICK_QUORUM","50"), ("SERVER","VOTING_QUORUM","50"),
+            ("SERVER","START_RULE","0"), ("SERVER","RACE_GAS_PENALTY_DISABLED","0")
+        }.Where(x => x.Item3 != " massif0").ToArray(),
+        "CONDITIONS" => new[]
+        {
+            ("DYNAMIC_TRACK","SESSION_START","80"), ("DYNAMIC_TRACK","SESSION_TRANSFER","90"),
+            ("DYNAMIC_TRACK","LAP_GAIN","1"), ("DYNAMIC_TRACK","RANDOMNESS","1"),
+            ("DYNAMIC_TRACK","__CM_DYNAMIC_TRACK_OFF","0"),
+            ("WEATHER_0","GRAPHICS",""), ("WEATHER_0","BASE_TEMPERATURE_AMBIENT","20"),
+            ("WEATHER_0","BASE_TEMPERATURE_ROAD","26"), ("WEATHER_0","VARIATION_AMBIENT","0"),
+            ("WEATHER_0","VARIATION_ROAD","0"), ("WEATHER_0","WIND_BASE_SPEED_MIN","0"),
+            ("WEATHER_0","WIND_BASE_SPEED_MAX","0"), ("WEATHER_0","WIND_BASE_DIRECTION","0"),
+            ("WEATHER_0","WIND_VARIATION_DIRECTION","0")
+        },
+        "SESSIONS" => new[]
+        {
+            ("BOOK","NAME","Booking"), ("BOOK","TIME","0"), ("BOOK","IS_OPEN","1"),
+            ("PRACTICE","NAME","Practice"), ("PRACTICE","TIME","10"), ("PRACTICE","IS_OPEN","1"),
+            ("QUALIFY","NAME","Qualifying"), ("QUALIFY","TIME","10"), ("QUALIFY","IS_OPEN","1"),
+            ("RACE","NAME","Race"), ("RACE","LAPS","5"), ("RACE","TIME","0"),
+            ("RACE","WAIT_TIME","60"), ("RACE","IS_OPEN","1"),
+            ("SERVER","PICKUP_MODE_ENABLED","0"), ("SERVER","LOCKED_ENTRY_LIST","0"),
+            ("SERVER","LOOP_MODE","0"), ("SERVER","REGISTER_TO_LOBBY","1"),
+            ("SERVER","PIT_STOP_MANDATORY","0"), ("SERVER","REVERSED_GRID","0")
+        },
+        "DETAILS" => new[]
+        {
+            ("SERVER","DESCRIPTION",""), ("SERVER","DETAILS",""),
+            ("SERVER","URL",""), ("SERVER","ALLOW_DOWNLOADS","0"),
+            ("SERVER","CONTENT_MANAGER_ID","")
+        },
+        _ => Array.Empty<(string, string, string)>()
+    };
 
     private static bool IsNumericIniKey15(string key) => key.ToUpperInvariant() is
         "FUEL_RATE" or "DAMAGE_MULTIPLIER" or "TYRE_WEAR_RATE" or "SUN_ANGLE" or "TIME_OF_DAY_MULT" or
@@ -586,6 +644,8 @@ public sealed class IniKeyRow15(string section, string key, string value, string
     public string Key { get; } = key;
     public string Description { get; set; } = description;
     public string Value { get; set; } = value;
+    public bool IsVirtual { get; set; }
+    public string InitialValue { get; set; } = value;
     public bool IsChoice
     {
         get
