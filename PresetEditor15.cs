@@ -42,6 +42,11 @@ public partial class MainWindow
         grid.Columns.Add(new DataGridTextColumn { Header = "SECTION", Binding = new Binding(nameof(IniKeyRow15.Section)), IsReadOnly = true, Width = 150 });
         grid.Columns.Add(new DataGridTextColumn { Header = "KEY", Binding = new Binding(nameof(IniKeyRow15.Key)), IsReadOnly = true, Width = 230 });
         grid.Columns.Add(new DataGridTextColumn { Header = "VALUE", Binding = new Binding(nameof(IniKeyRow15.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        if (category is "ADVANCED" or "DETAILS")
+        {
+            grid.Height = 210;
+            DockPanel.SetDock(grid, Dock.Top);
+        }
         root.Children.Add(grid);
         _sectionGrids15[category] = grid;
         if (category == "ADVANCED")
@@ -71,6 +76,18 @@ public partial class MainWindow
             DockPanel.SetDock(detailPanel, Dock.Bottom); root.Children.Add(detailPanel);
         }
         host.Content = root;
+    }
+
+
+    private void ApplyPresetEditorLanguage15()
+    {
+        foreach (var grid in _sectionGrids15.Values)
+        {
+            if (grid.Columns.Count < 3) continue;
+            grid.Columns[0].Header = _language == "en" ? "SECTION" : "РАЗДЕЛ";
+            grid.Columns[1].Header = _language == "en" ? "KEY" : "КЛЮЧ";
+            grid.Columns[2].Header = _language == "en" ? "VALUE" : "ЗНАЧЕНИЕ";
+        }
     }
 
     private void OnPresetSelected15()
