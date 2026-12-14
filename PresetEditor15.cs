@@ -16,6 +16,7 @@ public partial class MainWindow
     private readonly Dictionary<string, DataGrid> _sectionGrids15 = new(StringComparer.Ordinal);
     private readonly Dictionary<string, TextBox> _sectionSearch15 = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ICollectionView> _sectionViews15 = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ObservableCollection<IniKeyRow15>> _sectionRows15 = new(StringComparer.Ordinal);
     private TextBox? _extraCfgEditor15;
     private TextBox? _detailsEditor15;
     private readonly Dictionary<string, TextBox> _rawPresetEditors15 = new(StringComparer.OrdinalIgnoreCase);
@@ -134,6 +135,7 @@ public partial class MainWindow
             };
             if (include) rows.Add(new IniKeyRow15(section.Name, item.Key, item.Value));
         }
+        _sectionRows15[category] = rows;
         var view = CollectionViewSource.GetDefaultView(rows);
         view.Filter = item =>
         {
@@ -157,7 +159,9 @@ public partial class MainWindow
             grid.CommitEdit(DataGridEditingUnit.Cell, true); grid.CommitEdit(DataGridEditingUnit.Row, true);
             _workspace.BackupPreset(SelectedPresetPath!);
             var text = File.ReadAllText(path);
-            if (grid.ItemsSource is IEnumerable<IniKeyRow15> rows)
+            // Save the complete category collection, not the filtered view: search must never
+            // cause hidden rows to be skipped when committing edits.
+            if (_sectionRows15.TryGetValue(category, out var rows))
                 foreach (var row in rows) text = PresetWorkspace.SetIniValue(text, row.Section, row.Key, row.Value ?? "");
             File.WriteAllText(path, text, new UTF8Encoding(false));
             Log("Сохранён раздел " + category + " в " + Path.GetFileName(SelectedPresetPath));
