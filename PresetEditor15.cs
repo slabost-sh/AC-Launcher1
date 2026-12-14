@@ -13,6 +13,8 @@ public partial class MainWindow
     private readonly PresetWorkspace _workspace = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ACLauncher"));
     private readonly Dictionary<string, DataGrid> _sectionGrids15 = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TextBox> _sectionSearch15 = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ICollectionView> _sectionViews15 = new(StringComparer.Ordinal);
     private TextBox? _extraCfgEditor15;
     private TextBox? _detailsEditor15;
     private readonly Dictionary<string, TextBox> _rawPresetEditors15 = new(StringComparer.OrdinalIgnoreCase);
@@ -36,6 +38,13 @@ public partial class MainWindow
         reload.Click += (_, _) => LoadIniCategory15(category);
         actions.Children.Add(save); actions.Children.Add(reload);
         DockPanel.SetDock(actions, Dock.Top); root.Children.Add(actions);
+        var search = new TextBox { MinWidth = 240, Margin = new Thickness(0, 0, 0, 6),
+            ToolTip = "Поиск по разделу, ключу или значению",
+            Background = (System.Windows.Media.Brush)FindResource("PanelBrush"),
+            Foreground = (System.Windows.Media.Brush)FindResource("TextBrush") };
+        search.TextChanged += (_, _) => { if (_sectionViews15.TryGetValue(category, out var view)) view.Refresh(); };
+        _sectionSearch15[category] = search;
+        DockPanel.SetDock(search, Dock.Top); root.Children.Add(search);
         var grid = new DataGrid { AutoGenerateColumns = false, CanUserAddRows = false, IsReadOnly = false,
             HeadersVisibility = DataGridHeadersVisibility.Column, Margin = new Thickness(0,8,0,0),
             Background = (System.Windows.Media.Brush)FindResource("PanelBrush"), Foreground = (System.Windows.Media.Brush)FindResource("TextBrush") };
@@ -124,7 +133,17 @@ public partial class MainWindow
             };
             if (include) rows.Add(new IniKeyRow15(section.Name, item.Key, item.Value));
         }
-        grid.ItemsSource = rows;
+        var view = CollectionViewSource.GetDefaultView(rows);
+        view.Filter = item =>
+        {
+            var row = (IniKeyRow15)item;
+            var query = _sectionSearch15.TryGetValue(category, out var box) ? box.Text.Trim() : "";
+            return query.Length == 0 || row.Section.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Key.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (row.Value ?? "").Contains(query, StringComparison.OrdinalIgnoreCase);
+        };
+        _sectionViews15[category] = view;
+        grid.ItemsSource = view;
     }
 
     private void SaveIniCategory15(string category)
