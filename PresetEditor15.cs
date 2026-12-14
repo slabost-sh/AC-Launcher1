@@ -24,6 +24,7 @@ public partial class MainWindow
     private TextBox? _extraCfgEditor15;
     private TextBox? _detailsEditor15;
     private readonly Dictionary<string, TextBox> _rawPresetEditors15 = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Path, string Hash)> _rawPresetSnapshots15 = new(StringComparer.OrdinalIgnoreCase);
 
     private void InitializePresetEditor15()
     {
@@ -145,8 +146,9 @@ public partial class MainWindow
         if (folder == null) return;
         foreach (var pair in _rawPresetEditors15)
         {
-            var rawPath = Path.Combine(folder, pair.Key);
+            var rawPath = Path.GetFullPath(Path.Combine(folder, pair.Key));
             pair.Value.Text = File.Exists(rawPath) ? File.ReadAllText(rawPath) : "";
+            _rawPresetSnapshots15[pair.Key] = (rawPath, File.Exists(rawPath) ? HashFile15(rawPath) : "<missing>");
         }
         var json = Path.Combine(folder, "cm_content", "content.json");
         if (_detailsEditor15 != null) _detailsEditor15.Text = File.Exists(json) ? File.ReadAllText(json) : "Файл cm_content/content.json отсутствует.";
@@ -244,11 +246,32 @@ public partial class MainWindow
     {
         var folder = SelectedPresetPath;
         if (folder == null || !_rawPresetEditors15.TryGetValue(fileName, out var editor)) return;
-        var path = Path.Combine(folder, fileName);
+        var path = Path.GetFullPath(Path.Combine(folder, fileName));
         try
         {
+            var currentHash = File.Exists(path) ? HashFile15(path) : "<missing>";
+            if (_rawPresetSnapshots15.TryGetValue(fileName, out var snapshot) &&
+                string.Equals(snapshot.Path, path, StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(snapshot.Hash, currentHash, StringComparison.Ordinal))
+            {
+                var message = _language == "en"
+                    ? fileName + " changed on disk after it was loaded (possibly by Content Manager or another editor). Reload it before saving? Choose No only to intentionally overwrite the external changes."
+                    : fileName + " изменился на диске после загрузки (возможно, его изменил Content Manager или другой редактор). Перечитать файл перед сохранением? Выбирай «Нет» только если намеренно хочешь перезаписать внешние изменения.";
+                var answer = MessageBox.Show(message, _language == "en" ? "External changes detected" : "Обнаружены внешние изменения",
+                    MessageBoxButton.YesNoCancel, MessageBoxImage.Warning, MessageBoxResult.Yes);
+                if (answer == MessageBoxResult.Yes)
+                {
+                    editor.Text = File.Exists(path) ? File.ReadAllText(path) : "";
+                    _rawPresetSnapshots15[fileName] = (path, File.Exists(path) ? HashFile15(path) : "<missing>");
+                    return;
+                }
+                if (answer != MessageBoxResult.No) return;
+            }
+
+            // Preserve a whole-preset recovery point before changing any CSP/AssettoServer file.
             _workspace.BackupPreset(folder);
             File.WriteAllText(path, editor.Text, new UTF8Encoding(false));
+            _rawPresetSnapshots15[fileName] = (path, HashFile15(path));
             Log("Сохранён " + fileName + " выбранного пресета.");
             MessageBox.Show(fileName + " сохранён. Перед записью создана полная резервная копия пресета.");
         }
