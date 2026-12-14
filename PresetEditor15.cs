@@ -298,6 +298,13 @@ public partial class MainWindow
     private static bool IsAdvancedKey15(string section, string key)
     {
         var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
+
+        // These fields already have dedicated controls in MAIN. Keeping them out of
+        // the fallback ADVANCED bucket prevents two editors from writing the same key.
+        if (s == "SERVER" && k is "NAME" or "TRACK" or "CONFIG_TRACK" or "CARS" or
+            "MAX_CLIENTS" or "PASSWORD" or "ADMIN_PASSWORD" or "UDP_PORT" or "TCP_PORT" or "HTTP_PORT")
+            return false;
+
         return s.Contains("FTP") || s.Contains("PLUGIN") || s.Contains("CM_") ||
             k.Contains("FTP") || k.Contains("PLUGIN") || k.Contains("WEB") || k.Contains("HTTP") ||
             k.Contains("PORT") || k.Contains("AUTH") || k.StartsWith("__CM_") ||
@@ -307,9 +314,10 @@ public partial class MainWindow
     private static bool IsDetailsKey15(string section, string key)
     {
         var k = key.ToUpperInvariant();
-        return k.Contains("DESCRIPTION") || k.Contains("DETAIL") || k.Contains("DOWNLOAD") ||
-            k.Contains("CONTENT") || k.Equals("ID", StringComparison.Ordinal) ||
-            k.EndsWith("_ID", StringComparison.Ordinal);
+        return section.Equals("SERVER", StringComparison.OrdinalIgnoreCase) &&
+            (k.Contains("DESCRIPTION") || k.Contains("DETAIL") || k.Contains("DOWNLOAD") ||
+             k.Contains("CONTENT") || k.Equals("ID", StringComparison.Ordinal) ||
+             k.EndsWith("_ID", StringComparison.Ordinal));
     }
 
     private void CreatePreset_Click(object sender, RoutedEventArgs e)
