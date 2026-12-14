@@ -18,6 +18,10 @@ public partial class MainWindow : System.Windows.Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ACLauncher");
     private string SettingsFile => Path.Combine(_dataDir, "settings.json");
     private string ProfileFile => Path.Combine(_dataDir, "race_profile.json");
+    private string ServersFile => Path.Combine(_dataDir, "servers.json");
+    private readonly List<ServerProfile> _profiles = new();
+    private string? _activeProfileId;
+    private bool _profilesReady;
     private string? AcPath => AcPathBox.Text.Trim().Length == 0 ? null : AcPathBox.Text.Trim();
 
     public MainWindow()
@@ -25,8 +29,8 @@ public partial class MainWindow : System.Windows.Window
         InitializeComponent();
         Directory.CreateDirectory(_dataDir);
         LoadSettings();
-        LoadProfile();
         TryAutoDetect();
+        LoadProfiles();
         ScanTracks(showMessages: false);
     }
 
@@ -97,6 +101,7 @@ public partial class MainWindow : System.Windows.Window
         try
         {
             SaveSettings();
+            SaveActiveProfile();
             var psi = new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
             _serverProcess = new Process { StartInfo = psi, EnableRaisingEvents = true };
             _serverProcess.OutputDataReceived += (_, a) => { if (a.Data != null) Log(a.Data); };
@@ -193,47 +198,137 @@ public partial class MainWindow : System.Windows.Window
     private int NumberFrom(System.Windows.Controls.TextBox box, int fallback, int min, int max)
         => int.TryParse(box.Text, out int n) ? Math.Clamp(n, min, max) : fallback;
 
-    private object CurrentProfile() => new
+    private HashSet<string> _savedCars = new();
+
+    private void LoadProfiles()
     {
-        serverName = ServerNameBox.Text,
-        track = TrackBox.Text,
-        layout = LayoutBox.Text,
-        slots = NumberFrom(SlotsBox, 8, 1, 48),
-        practice = NumberFrom(PracticeBox, 10, 0, 240),
-        qualifying = NumberFrom(QualifyingBox, 10, 0, 120),
-        laps = NumberFrom(LapsBox, 5, 1, 200),
-        password = PasswordBox.Password,
-        cars = CarsList.SelectedItems.Cast<string>().ToArray()
+        try
+        {
+            if (File.Exists(ServersFile))
+                _profiles.AddRange(JsonSerializer.Deserialize<List<ServerProfile>>(File.ReadAllText(ServersFile)) ?? new());
+        }
+        catch (Exception ex) { Log("Не удалось прочитать список серверов: " + ex.Message); }
+
+        if (_profiles.Count == 0)
+        {
+            var legacy = new ServerProfile { Id = Guid.NewGuid().ToString("N"), Name = "Мой сервер" };
+            if (File.Exists(ProfileFile))
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(ProfileFile));
+                    var r = doc.RootElement;
+                    legacy.Name = GetString(r, "serverName", legacy.Name);
+                    legacy.Track = GetString(r, "track", legacy.Track);
+                    legacy.Layout = GetString(r, "layout", "");
+                    legacy.Slots = GetInt(r, "slots", 8);
+                    legacy.Practice = GetInt(r, "practice", 10);
+                    legacy.Qualifying = GetInt(r, "qualifying", 10);
+                    legacy.Laps = GetInt(r, "laps", 5);
+                    legacy.Password = GetString(r, "password", "");
+                    if (r.TryGetProperty("cars", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                        legacy.Cars = arr.EnumerateArray().Select(v => v.GetString() ?? "").ToList();
+                }
+                catch { Log("Старый профиль прочитать не удалось; создан новый."); }
+            }
+            _profiles.Add(legacy);
+            SaveProfiles();
+        }
+
+        _profilesReady = true;
+        RefreshServerList(_profiles[0].Id);
+    }
+
+    private void SaveProfiles() =>
+        File.WriteAllText(ServersFile, JsonSerializer.Serialize(_profiles, new JsonSerializerOptions { WriteIndented = true }));
+
+    private void RefreshServerList(string? selectId)
+    {
+        ServersList.ItemsSource = null;
+        ServersList.ItemsSource = _profiles;
+        ServersList.DisplayMemberPath = "Name";
+        var selected = _profiles.FirstOrDefault(p => p.Id == selectId) ?? _profiles.FirstOrDefault();
+        ServersList.SelectedItem = selected;
+    }
+
+    private ServerProfile ReadEditor() => new()
+    {
+        Id = _activeProfileId ?? Guid.NewGuid().ToString("N"),
+        Name = string.IsNullOrWhiteSpace(ServerNameBox.Text) ? "Новый сервер" : ServerNameBox.Text.Trim(),
+        Track = TrackBox.Text.Trim(), Layout = LayoutBox.Text.Trim(),
+        Slots = NumberFrom(SlotsBox, 8, 1, 48), Practice = NumberFrom(PracticeBox, 10, 0, 240),
+        Qualifying = NumberFrom(QualifyingBox, 10, 0, 120), Laps = NumberFrom(LapsBox, 5, 1, 200),
+        Password = PasswordBox.Password, Cars = CarsList.SelectedItems.Cast<string>().ToList()
     };
+
+    private void SaveActiveProfile()
+    {
+        if (!_profilesReady || _activeProfileId == null) return;
+        var index = _profiles.FindIndex(p => p.Id == _activeProfileId);
+        if (index < 0) return;
+        _profiles[index] = ReadEditor();
+        SaveProfiles();
+        RefreshServerList(_activeProfileId);
+    }
+
+    private void ApplyProfile(ServerProfile p)
+    {
+        _activeProfileId = p.Id;
+        ServerNameBox.Text = p.Name; TrackBox.Text = p.Track; LayoutBox.Text = p.Layout;
+        SlotsBox.Text = p.Slots.ToString(); PracticeBox.Text = p.Practice.ToString();
+        QualifyingBox.Text = p.Qualifying.ToString(); LapsBox.Text = p.Laps.ToString();
+        PasswordBox.Password = p.Password;
+        _savedCars = p.Cars.ToHashSet();
+        if (CarsList.Items.Count > 0) ScanCars();
+    }
+
+    private void ServersList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!_profilesReady || ServersList.SelectedItem is not ServerProfile selected || selected.Id == _activeProfileId) return;
+        var oldId = _activeProfileId;
+        if (oldId != null)
+        {
+            var index = _profiles.FindIndex(p => p.Id == oldId);
+            if (index >= 0) { _profiles[index] = ReadEditor(); SaveProfiles(); }
+        }
+        ApplyProfile(selected);
+    }
+
+    private void AddServer_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (!_profilesReady) return;
+        SaveActiveProfile();
+        var p = new ServerProfile { Id = Guid.NewGuid().ToString("N"), Name = "Новый сервер " + (_profiles.Count + 1) };
+        _profiles.Add(p); SaveProfiles(); RefreshServerList(p.Id); ApplyProfile(p);
+        Log("Создан новый профиль сервера.");
+    }
+
+    private void DuplicateServer_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (!_profilesReady) return;
+        SaveActiveProfile();
+        var source = _profiles.FirstOrDefault(p => p.Id == _activeProfileId);
+        if (source == null) return;
+        var copy = JsonSerializer.Deserialize<ServerProfile>(JsonSerializer.Serialize(source))!;
+        copy.Id = Guid.NewGuid().ToString("N"); copy.Name += " — копия";
+        _profiles.Add(copy); SaveProfiles(); RefreshServerList(copy.Id); ApplyProfile(copy);
+    }
+
+    private void DeleteServer_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        if (_profiles.Count <= 1) { MessageBox.Show("Нельзя удалить последний профиль."); return; }
+        if (ServersList.SelectedItem is not ServerProfile selected) return;
+        if (MessageBox.Show($"Удалить профиль «{selected.Name}»?", "Удаление сервера", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        _profiles.Remove(selected); SaveProfiles();
+        var next = _profiles[0]; RefreshServerList(next.Id); ApplyProfile(next);
+    }
 
     private void SaveProfile_Click(object sender, System.Windows.RoutedEventArgs e)
     {
-        File.WriteAllText(ProfileFile, JsonSerializer.Serialize(CurrentProfile(), new JsonSerializerOptions { WriteIndented = true }));
-        Log("Race profile saved.");
-        System.Windows.MessageBox.Show("Race profile saved.");
+        SaveActiveProfile();
+        Log("Профиль сервера сохранён.");
+        MessageBox.Show("Настройки сервера сохранены.");
     }
-
-    private void LoadProfile()
-    {
-        if (!File.Exists(ProfileFile)) return;
-        try
-        {
-            using var doc = JsonDocument.Parse(File.ReadAllText(ProfileFile));
-            var r = doc.RootElement;
-            ServerNameBox.Text = GetString(r, "serverName", "My Mixed AC Server");
-            TrackBox.Text = GetString(r, "track", "ks_nurburgring");
-            LayoutBox.Text = GetString(r, "layout", "");
-            SlotsBox.Text = GetInt(r, "slots", 8).ToString();
-            PracticeBox.Text = GetInt(r, "practice", 10).ToString();
-            QualifyingBox.Text = GetInt(r, "qualifying", 10).ToString();
-            LapsBox.Text = GetInt(r, "laps", 5).ToString();
-            PasswordBox.Password = GetString(r, "password", "");
-            _savedCars = r.TryGetProperty("cars", out var arr) && arr.ValueKind == JsonValueKind.Array
-                ? arr.EnumerateArray().Select(x => x.GetString() ?? "").ToHashSet() : new HashSet<string>();
-        }
-        catch { Log("Could not read saved race profile."); }
-    }
-    private HashSet<string> _savedCars = new();
     private static string GetString(JsonElement e, string key, string fallback)
         => e.TryGetProperty(key, out var v) ? v.GetString() ?? fallback : fallback;
     private static int GetInt(JsonElement e, string key, int fallback)
@@ -299,7 +394,7 @@ public partial class MainWindow : System.Windows.Window
             BackupIfExists(Path.Combine(cfg, "entry_list.ini"), stamp);
             File.WriteAllText(Path.Combine(cfg, "server_cfg.ini"), server.ToString(), new UTF8Encoding(false));
             File.WriteAllText(Path.Combine(cfg, "entry_list.ini"), entries.ToString(), new UTF8Encoding(false));
-            SaveProfile_Click(this, new System.Windows.RoutedEventArgs());
+            SaveActiveProfile();
             Log("Server INI files generated with backups.");
             System.Windows.MessageBox.Show("Configuration generated.\nBackups of previous INI files were created.\n\nCheck track/layout IDs, car availability and pit-box count before hosting.");
         }
@@ -434,4 +529,19 @@ public partial class MainWindow : System.Windows.Window
         }
         catch { }
     }
+}
+
+
+public class ServerProfile
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string Name { get; set; } = "Новый сервер";
+    public string Track { get; set; } = "ks_nurburgring";
+    public string Layout { get; set; } = "";
+    public int Slots { get; set; } = 8;
+    public int Practice { get; set; } = 10;
+    public int Qualifying { get; set; } = 10;
+    public int Laps { get; set; } = 5;
+    public string Password { get; set; } = "";
+    public List<string> Cars { get; set; } = new();
 }
