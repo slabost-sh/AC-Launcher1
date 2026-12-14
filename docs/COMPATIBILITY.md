@@ -23,7 +23,7 @@ AI opponents are not provided by the stock Kunos multiplayer server. An `AI` ent
 
 ### AssettoServer / CSP extensions
 
-Some options in `extra_cfg.yml`, `csp_extra_options.ini` and the extended entry-list syntax belong to AssettoServer or CSP, not to the stock Kunos server. In particular, `AI=none|fixed` is an AssettoServer AI-traffic convention. The launcher exposes the value without converting it to a made-up boolean. Leave it at `none` for ordinary human slots; `fixed` only has meaning when the server implementation supports that extension.
+Some options in `extra_cfg.yml`, `csp_extra_options.ini` and the extended entry-list syntax belong to AssettoServer or CSP, not to the stock Kunos server. In particular, `AI=none|auto|fixed` is an AssettoServer AI-traffic convention. The launcher exposes the value without converting it to a made-up boolean. Leave it at `none` for ordinary human slots; `fixed` only has meaning when the server implementation supports that extension.
 
 ### Content Manager
 
