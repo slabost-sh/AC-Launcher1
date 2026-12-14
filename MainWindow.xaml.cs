@@ -80,7 +80,7 @@ public partial class MainWindow : System.Windows.Window
         ["＋ МАШИНА"] = "＋ ADD CAR", ["СОХРАНИТЬ ENTRY LIST"] = "SAVE ENTRY LIST",
         ["Фильтр по модели, скину, пилоту, команде или GUID"] = "Filter by car, skin, driver, team or GUID",
         ["Фильтр по пилотам из всех локальных пресетов"] = "Filter by drivers found in all local presets",
-        ["Поле AI сохраняется в entry_list.ini, но штатный Kunos Dedicated Server не запускает AI-соперников в сетевой гонке."] = "The AI flag is saved to entry_list.ini, but the standard Kunos Dedicated Server does not run AI opponents in multiplayer races.",
+        ["AI=auto и AI=fixed работают только на AssettoServer при включённом EnableAi в extra_cfg.yml. Стандартный Kunos Dedicated Server не запускает AI-соперников."] = "AI=auto and AI=fixed only work on AssettoServer with EnableAi set in extra_cfg.yml. The stock Kunos Dedicated Server does not run AI opponents.",
         ["РАЗДЕЛ"] = "SECTION", ["КЛЮЧ"] = "KEY", ["ЗНАЧЕНИЕ"] = "VALUE",
         ["cm_content • JSON содержимого пресета (только просмотр)"] = "cm_content • preset content JSON (read-only)",
         ["ВАЖНО ОБ AI: стандартный Kunos Dedicated Server не запускает ИИ-соперников. Значения AI=auto и AI=fixed работают только при поддержке AssettoServer и включённом AI Traffic в extra_cfg.yml."] = "AI NOTE: the stock Kunos Dedicated Server does not run AI opponents. AI=auto and AI=fixed require AssettoServer support and AI Traffic enabled in extra_cfg.yml."
