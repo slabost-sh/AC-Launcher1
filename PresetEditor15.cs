@@ -238,6 +238,8 @@ public partial class MainWindow
             "TYRE_WEAR_RATE" => "Множитель износа шин", "SUN_ANGLE" => "Положение солнца",
             "TIME_OF_DAY_MULT" => "Скорость изменения времени суток", "PICKUP_MODE_ENABLED" => "Режим свободного выбора автомобиля",
             "LOCKED_ENTRY_LIST" => "Заблокировать список участников", "LOOP_MODE" => "Повторять расписание сессий",
+            "PIT_STOP_MANDATORY" => "Обязательный пит-стоп", "FIXED_SETUP" => "Использовать фиксированные настройки машины",
+            "__CM_DYNAMIC_TRACK_OFF" => "Отключить динамическое состояние трассы",
             "TIME" => "Продолжительность сессии", "IS_OPEN" => "Разрешить подключение во время сессии",
             "WAIT_TIME" => "Задержка перед стартом", "LAPS" => "Лимит кругов", "DURATION" => "Лимит времени",
             "REVERSED_GRID" => "Обратная стартовая решётка", "MAX_BALLAST" => "Максимальный балласт",
@@ -258,6 +260,8 @@ public partial class MainWindow
             "TYRE_WEAR_RATE" => "Tyre wear multiplier", "SUN_ANGLE" => "Sun position",
             "TIME_OF_DAY_MULT" => "Time progression multiplier", "PICKUP_MODE_ENABLED" => "Enable pickup mode",
             "LOCKED_ENTRY_LIST" => "Lock entry list", "LOOP_MODE" => "Loop session schedule",
+            "PIT_STOP_MANDATORY" => "Mandatory pit stop", "FIXED_SETUP" => "Use fixed car setups",
+            "__CM_DYNAMIC_TRACK_OFF" => "Disable dynamic track state",
             "TIME" => "Session duration", "IS_OPEN" => "Allow joining during session",
             "WAIT_TIME" => "Pre-session delay", "LAPS" => "Lap limit", "DURATION" => "Time limit",
             "REVERSED_GRID" => "Reverse starting grid", "MAX_BALLAST" => "Maximum ballast",
@@ -404,7 +408,8 @@ public sealed class IniKeyRow15(string section, string key, string value, string
             if (key is "ABS_ALLOWED" or "TC_ALLOWED") return value is "" or "0" or "1" or "2";
             var booleanKey = key.EndsWith("_ALLOWED", StringComparison.Ordinal) ||
                 key is "LOCKED_ENTRY_LIST" or "LOOP_MODE" or "PICKUP_MODE_ENABLED" or "IS_OPEN" or
-                "RANDOMIZE" or "RANDOM_SKIN" or "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
+                "RANDOMIZE" or "RANDOM_SKIN" or "PIT_STOP_MANDATORY" or "FIXED_SETUP" or "__CM_DYNAMIC_TRACK_OFF" or
+                "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
             return booleanKey && (value is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off");
         }
     }
