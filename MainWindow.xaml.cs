@@ -681,7 +681,7 @@ public partial class MainWindow : System.Windows.Window
         var carCount = 0;
         if (File.Exists(entry))
         {
-            try { carCount = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(entry), @"(?m)^\\s*\\[CAR_").Count; }
+            try { carCount = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(entry), @"(?m)^\s*\[CAR_").Count; }
             catch { }
         }
         var files = Directory.EnumerateFiles(preset.FullPath, "*", SearchOption.TopDirectoryOnly)
@@ -720,7 +720,7 @@ public partial class MainWindow : System.Windows.Window
         if(File.Exists(entry))
         {
             var raw=File.ReadAllText(entry);
-            var blocks=System.Text.RegularExpressions.Regex.Matches(raw,@"(?ms)^\\s*\\[CAR_\\d+\\]\\s*(.*?)(?=^\\s*\\[|\\z)");
+            var blocks=System.Text.RegularExpressions.Regex.Matches(raw,@"(?ms)^\s*\[CAR_\d+\]\s*(.*?)(?=^\s*\[|\z)");
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
