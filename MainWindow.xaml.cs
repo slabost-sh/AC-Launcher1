@@ -848,7 +848,21 @@ public partial class MainWindow : System.Windows.Window
         var exe=ServerExeBox.Text.Trim();if(!File.Exists(exe)){MessageBox.Show("Не найден acServer.exe. Проверь путь в настройках.");return;}
         if(_serverProcess is{HasExited:false})return;
         var cfg=Path.Combine(Path.GetDirectoryName(exe)!,"cfg");if(!Directory.Exists(cfg)){MessageBox.Show("Не найдена папка cfg рядом с acServer.exe.");return;}
-        try{foreach(var name in new[]{"server_cfg.ini","entry_list.ini"}){var src=Path.Combine(p.FullPath,name);if(!File.Exists(src))continue;var dst=Path.Combine(cfg,name);if(File.Exists(dst))File.Copy(dst,dst+".launcher-backup-"+DateTime.Now.ToString("yyyyMMdd_HHmmss"),false);File.Copy(src,dst,true);}StartServerProcess(exe);Log("Запущен пресет "+p.FolderName);}catch(Exception ex){MessageBox.Show("Не удалось запустить пресет: "+ex.Message);}
+        try
+        {
+            var backupDir=Path.Combine(cfg,"launcher-backups",DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
+            var staged=new[]{"server_cfg.ini","entry_list.ini","extra_cfg.yml","csp_extra_options.ini","data_track_params.ini"};
+            foreach(var name in staged)
+            {
+                var src=Path.Combine(p.FullPath,name);if(!File.Exists(src))continue;
+                var dst=Path.Combine(cfg,name);
+                if(File.Exists(dst)){Directory.CreateDirectory(backupDir);File.Copy(dst,Path.Combine(backupDir,name),true);}
+                File.Copy(src,dst,true);
+            }
+            StartServerProcess(exe);
+            Log("Запущен пресет "+p.FolderName+"; в cfg активированы основные INI/YAML/CSP-файлы.");
+        }
+        catch(Exception ex){MessageBox.Show("Не удалось активировать и запустить пресет: "+ex.Message);}
     }
     private void StartServerProcess(string exe)
     {
