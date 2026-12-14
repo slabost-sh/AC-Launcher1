@@ -630,6 +630,7 @@ public partial class MainWindow : System.Windows.Window
 
     private void RefreshPresets(bool showMessages)
     {
+        var previousSelection = SelectedPresetPath;
         var root = PresetsDirectory;
         PresetsPathText.Text = root ?? "Папка server\\presets не найдена. Укажи путь к Assetto Corsa или Dedicated Server в настройках.";
         _presetFolders = new List<PresetFolder>();
@@ -655,7 +656,10 @@ public partial class MainWindow : System.Windows.Window
         }
         PresetsList.ItemsSource = null;
         PresetsList.ItemsSource = _presetFolders;
-        if (_presetFolders.Count > 0) PresetsList.SelectedIndex = 0;
+        var restoredSelection = _presetFolders.FirstOrDefault(x =>
+            string.Equals(x.FullPath, previousSelection, StringComparison.OrdinalIgnoreCase));
+        if (restoredSelection != null) PresetsList.SelectedItem = restoredSelection;
+        else if (_presetFolders.Count > 0) PresetsList.SelectedIndex = 0;
         else PresetDetailsText.Text = "Пресеты с server_cfg.ini не найдены.";
         if (showMessages) Log($"Найдено пресетов: {_presetFolders.Count}.");
     }
