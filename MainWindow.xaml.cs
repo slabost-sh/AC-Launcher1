@@ -179,6 +179,7 @@ public partial class MainWindow : System.Windows.Window
 
     private void StartServer_Click(object sender, System.Windows.RoutedEventArgs e)
     {
+        if (PresetsList.SelectedItem is PresetFolder) { LaunchSelectedPreset(); return; }
         var exe = ServerExeBox.Text.Trim();
         if (!File.Exists(exe)) { System.Windows.MessageBox.Show("Select a valid acServer.exe first."); return; }
         if (_serverProcess is { HasExited: false }) return;
@@ -674,6 +675,7 @@ public partial class MainWindow : System.Windows.Window
     private void PresetsList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
         if (PresetsList.SelectedItem is not PresetFolder preset) return;
+        LoadPresetEditor();
         var cfg = Path.Combine(preset.FullPath, "server_cfg.ini");
         var entry = Path.Combine(preset.FullPath, "entry_list.ini");
         var carCount = 0;
@@ -696,6 +698,91 @@ public partial class MainWindow : System.Windows.Window
             $"extra_cfg.yml: {(preset.HasExtraCfg ? "есть" : "нет")}{Environment.NewLine}" +
             $"cm_content: {(preset.HasCmContent ? "есть" : "нет")}{Environment.NewLine}{Environment.NewLine}" +
             "Файлы в корне пресета:" + Environment.NewLine + string.Join(Environment.NewLine, files);
+    }
+
+
+    private readonly System.Collections.ObjectModel.ObservableCollection<EntryRow> _entryRows = new();
+    private string? SelectedPresetPath => (PresetsList.SelectedItem as PresetFolder)?.FullPath;
+    private string? SelectedPresetCfg => SelectedPresetPath == null ? null : Path.Combine(SelectedPresetPath, "server_cfg.ini");
+
+    private void ReloadPresetEditor_Click(object sender, System.Windows.RoutedEventArgs e) => LoadPresetEditor();
+    private void LoadPresetEditor()
+    {
+        var path=SelectedPresetCfg; if(path==null || !File.Exists(path)) return;
+        EditServerName.Text=ReadIniValue(path,"SERVER","NAME");
+        EditTrack.Text=ReadIniValue(path,"SERVER","TRACK");
+        EditTrackConfig.Text=ReadIniValue(path,"SERVER","CONFIG_TRACK");
+        EditCars.Text=ReadIniValue(path,"SERVER","CARS");
+        EditMaxClients.Text=ReadIniValue(path,"SERVER","MAX_CLIENTS");
+        EditPassword.Text=ReadIniValue(path,"SERVER","PASSWORD");
+        _entryRows.Clear();
+        var entry=Path.Combine(SelectedPresetPath!,"entry_list.ini");
+        if(File.Exists(entry))
+        {
+            var raw=File.ReadAllText(entry);
+            var blocks=System.Text.RegularExpressions.Regex.Matches(raw,@"(?ms)^\\s*\\[CAR_\\d+\\]\\s*(.*?)(?=^\\s*\\[|\\z)");
+            foreach(System.Text.RegularExpressions.Match b in blocks)
+            {
+                string V(string k)=>IniBlockValue(b.Value,k);
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase)});
+            }
+        }
+        EntryGrid.ItemsSource=_entryRows;
+        PresetDetailsText.Text=$"Папка: {Path.GetFileName(SelectedPresetPath)}\\nИзменения записываются в исходную папку пресета. Перед записью создаётся резервная копия.";
+        LoadTrackPreview();
+    }
+    private static string IniBlockValue(string block,string key)
+    {
+        foreach(var line in block.Split(new[]{"\\r\\n","\\n"},StringSplitOptions.None)){var p=line.IndexOf('=');if(p>0&&line[..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase))return line[(p+1)..].Trim();}
+        return "";
+    }
+    private void LoadTrackPreview()
+    {
+        TrackPreview.Source=null; var id=EditTrack.Text.Trim(); if(id==""||AcPath==null)return;
+        var ui=Path.Combine(AcPath,"content","tracks",id,"ui");
+        var paths=new[]{Path.Combine(ui,"ui_track.png"),Path.Combine(ui,"preview.png"),Path.Combine(ui,"outline.png"),Path.Combine(AcPath,"content","tracks",id,"map.png")};
+        var f=paths.FirstOrDefault(File.Exists);
+        if(f==null){TrackPreviewCaption.Text="Превью трассы не найдено в локальном контенте.";return;}
+        try{var b=new System.Windows.Media.Imaging.BitmapImage();b.BeginInit();b.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;b.UriSource=new Uri(f);b.DecodePixelWidth=420;b.EndInit();TrackPreview.Source=b;TrackPreviewCaption.Text=id;}catch{TrackPreviewCaption.Text="Не удалось загрузить изображение.";}
+    }
+    private void BackupPresetFile(string path)
+    {
+        var folder=Path.Combine(SelectedPresetPath!,"backups");Directory.CreateDirectory(folder);
+        File.Copy(path,Path.Combine(folder,Path.GetFileName(path)+"."+DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")+".bak"),false);
+    }
+    private void SaveMainPreset_Click(object sender,System.Windows.RoutedEventArgs e)
+    {
+        var path=SelectedPresetCfg;if(path==null||!File.Exists(path)){MessageBox.Show("Сначала выбери пресет.");return;}
+        if(!int.TryParse(EditMaxClients.Text,out var n)||n<1||n>128){MessageBox.Show("Максимум игроков: число от 1 до 128.");return;}
+        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
+    }
+    private static string SetIniValue(string text,string section,string key,string value)
+    {
+        var lines=text.Replace("\\r\\n","\\n").Split('\\n').ToList();var current="";var found=false;
+        for(int i=0;i<lines.Count;i++){var s=lines[i].Trim();if(s.StartsWith("[")&&s.EndsWith("]")){current=s[1..^1].Trim();continue;}if(current.Equals(section,StringComparison.OrdinalIgnoreCase)){var p=lines[i].IndexOf('=');if(p>0&&lines[i][..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase)){lines[i]=lines[i][..(p+1)]+value;found=true;break;}}}
+        if(!found){var idx=lines.FindIndex(l=>l.Trim().Equals("["+section+"]",StringComparison.OrdinalIgnoreCase));if(idx<0){lines.Add("["+section+"]");idx=lines.Count-1;}var at=idx+1;while(at<lines.Count&&!lines[at].TrimStart().StartsWith("["))at++;lines.Insert(at,key+"="+value);}
+        return string.Join(Environment.NewLine,lines);
+    }
+    private void AddEntry_Click(object sender,System.Windows.RoutedEventArgs e)=>_entryRows.Add(new EntryRow());
+    private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
+    private void SaveEntryList_Click(object sender,System.Windows.RoutedEventArgs e)
+    {
+        if(SelectedPresetPath==null)return;var path=Path.Combine(SelectedPresetPath,"entry_list.ini");
+        try{if(File.Exists(path))BackupPresetFile(path);var b=new StringBuilder();for(int i=0;i<_entryRows.Count;i++){var r=_entryRows[i];b.AppendLine($"[CAR_{i}]");b.AppendLine("MODEL="+r.Model);b.AppendLine("SKIN="+r.Skin);b.AppendLine("SPECTATOR_MODE=0");b.AppendLine("DRIVERNAME="+r.DriverName);b.AppendLine("TEAM="+r.Team);b.AppendLine("GUID="+r.Guid);b.AppendLine("BALLAST="+(r.Ballast==""?"0":r.Ballast));b.AppendLine("RESTRICTOR="+(r.Restrictor==""?"0":r.Restrictor));b.AppendLine("AI="+(r.Ai?"1":"0"));b.AppendLine();}File.WriteAllText(path,b.ToString(),new UTF8Encoding(false));Log("Сохранён entry_list.ini выбранного пресета.");MessageBox.Show("Список машин сохранён.");}catch(Exception ex){MessageBox.Show("Ошибка записи: "+ex.Message);}
+    }
+    private void LaunchSelectedPreset()
+    {
+        if(PresetsList.SelectedItem is not PresetFolder p){MessageBox.Show("Выбери сервер в списке «Мои серверы».");return;}
+        var exe=ServerExeBox.Text.Trim();if(!File.Exists(exe)){MessageBox.Show("Не найден acServer.exe. Проверь путь в настройках.");return;}
+        if(_serverProcess is{HasExited:false})return;
+        var cfg=Path.Combine(Path.GetDirectoryName(exe)!,"cfg");if(!Directory.Exists(cfg)){MessageBox.Show("Не найдена папка cfg рядом с acServer.exe.");return;}
+        try{foreach(var name in new[]{"server_cfg.ini","entry_list.ini"}){var src=Path.Combine(p.FullPath,name);if(!File.Exists(src))continue;var dst=Path.Combine(cfg,name);if(File.Exists(dst))File.Copy(dst,dst+".launcher-backup-"+DateTime.Now.ToString("yyyyMMdd_HHmmss"),false);File.Copy(src,dst,true);}StartServerProcess(exe);Log("Запущен пресет "+p.FolderName);}catch(Exception ex){MessageBox.Show("Не удалось запустить пресет: "+ex.Message);}
+    }
+    private void StartServerProcess(string exe)
+    {
+        var psi=new ProcessStartInfo(exe){WorkingDirectory=Path.GetDirectoryName(exe)!,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
+        _serverProcess=new Process{StartInfo=psi,EnableRaisingEvents=true};_serverProcess.OutputDataReceived+=(_,a)=>{if(a.Data!=null)Log(a.Data);};_serverProcess.ErrorDataReceived+=(_,a)=>{if(a.Data!=null)Log("[ERR] "+a.Data);};_serverProcess.Exited+=(_,_)=>Dispatcher.Invoke(SetServerStopped);
+        _serverProcess.Start();_serverProcess.BeginOutputReadLine();_serverProcess.BeginErrorReadLine();StatusText.Text="● SERVER RUNNING";StatusText.Foreground=System.Windows.Media.Brushes.LightGreen;StartButton.IsEnabled=false;StopButton.IsEnabled=true;
     }
 
     private void OpenPresetsFolder_Click(object sender, System.Windows.RoutedEventArgs e)
@@ -769,3 +856,5 @@ public class ServerProfile
     public string Password { get; set; } = "";
     public List<string> Cars { get; set; } = new();
 }
+
+public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} }
