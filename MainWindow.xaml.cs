@@ -24,6 +24,84 @@ public partial class MainWindow : System.Windows.Window
     private readonly List<ServerProfile> _profiles = new();
     private string? _activeProfileId;
     private bool _profilesReady;
+
+    private string _language = "ru";
+    private bool _languageReady;
+    private static readonly Dictionary<string, string> EnglishText = new(StringComparer.Ordinal)
+    {
+        ["AC LAUNCHER • УПРАВЛЕНИЕ СЕРВЕРОМ"] = "ASSETTO CORSA • SERVER MANAGEMENT",
+        ["ПРОВЕРИТЬ ОБНОВЛЕНИЯ"] = "CHECK FOR UPDATES",
+        ["● СЕРВЕР НЕ ЗАПУЩЕН"] = "● SERVER STOPPED",
+        ["Обзор"] = "Overview", ["Настройка гонки"] = "Race setup", ["Настройки"] = "Settings",
+        ["ИГРА"] = "GAME", ["Установка Steam"] = "Steam installation", ["ХОСТИНГ"] = "HOSTING",
+        ["Этот компьютер"] = "This PC", ["Хост + игрок"] = "Host + player",
+        ["СТАРТОВАЯ СЕТКА"] = "STARTING GRID", ["Смешанный класс машин"] = "Mixed car classes",
+        ["Несколько выбранных моделей"] = "Multiple selected models", ["УПРАВЛЕНИЕ СЕРВЕРОМ"] = "SERVER CONTROL",
+        ["ЗАПУСТИТЬ СЕРВЕР"] = "START SERVER", ["ОСТАНОВИТЬ СЕРВЕР"] = "STOP SERVER",
+        ["Обзор…"] = "Browse…", ["ЖУРНАЛ СЕРВЕРА"] = "SERVER LOG",
+        ["МОИ СЕРВЕРЫ"] = "MY SERVERS", ["＋ ДОБАВИТЬ"] = "＋ ADD",
+        ["КОПИРОВАТЬ"] = "DUPLICATE", ["УДАЛИТЬ"] = "DELETE",
+        ["У каждого профиля свои трасса, машины и параметры заезда."] = "Each profile has its own track, cars and session settings.",
+        ["ПРОФИЛЬ ЗАЕЗДА"] = "SESSION PROFILE", ["Название сервера"] = "Server name",
+        ["Трасса (ID папки)"] = "Track (folder ID)", ["СКАНИРОВАТЬ"] = "SCAN",
+        ["Трассы ещё не просканированы"] = "Tracks have not been scanned yet",
+        ["ID конфигурации трассы (необязательно)"] = "Track configuration ID (optional)",
+        ["Слоты для игроков (включая хоста)"] = "Player slots (including host)",
+        ["Практика, минут (0 = выкл.)"] = "Practice, minutes (0 = off)",
+        ["Квалификация, минут (0 = выкл.)"] = "Qualifying, minutes (0 = off)",
+        ["Круги гонки"] = "Race laps", ["Пароль сервера (необязательно)"] = "Server password (optional)",
+        ["СОХРАНИТЬ СЕРВЕР"] = "SAVE SERVER", ["СОЗДАТЬ КОНФИГ"] = "GENERATE CONFIG",
+        ["УСТАНОВЛЕННЫЕ МАШИНЫ — СМЕШАННАЯ СЕТКА"] = "INSTALLED CARS — MIXED GRID",
+        ["НАЙТИ МАШИНЫ"] = "FIND CARS", ["ВЫБРАТЬ ВСЕ"] = "SELECT ALL",
+        ["ОЧИСТИТЬ"] = "CLEAR", ["Машины ещё не найдены"] = "Cars have not been found yet",
+        ["ПУТИ К ПАПКАМ"] = "FOLDER PATHS", ["Папка установки Assetto Corsa"] = "Assetto Corsa installation folder",
+        ["Папка Dedicated Server (содержит acServer.exe и cfg)"] = "Dedicated Server folder (contains acServer.exe and cfg)",
+        ["СОХРАНИТЬ НАСТРОЙКИ"] = "SAVE SETTINGS",
+        ["Перед заменой INI-файлов создаются резервные копии. Сначала проверяйте конфигурацию на копии папки сервера. Проверьте ID трассы и конфигурации, число пит-боксов, порты и наличие выбранных машин."] = "INI files are backed up before replacement. Test on a copy of the server folder first. Check track/layout IDs, pit-box count, ports and selected cars.",
+        ["Версия 1.2.3"] = "Version 1.2.4",
+        ["ЯЗЫК"] = "LANGUAGE",
+        ["ВАЖНО ОБ AI: стандартный Kunos Dedicated Server не добавляет ИИ-соперников в мультиплеерную сетку. Интеграция AI будет отдельным экспериментальным модулем. Эта версия создаёт только слоты для людей."] = "AI NOTE: the standard Kunos Dedicated Server does not add AI opponents to a multiplayer grid. AI integration will be a separate experimental module. This version creates human-player slots only."
+    };
+
+    private static string Localize(string text, string language)
+    {
+        if (language == "en")
+            return EnglishText.TryGetValue(text, out var translated) ? translated : text;
+        return EnglishText.FirstOrDefault(kv => kv.Value == text).Key ?? text;
+    }
+
+    private void ApplyLanguage()
+    {
+        _languageReady = false;
+        foreach (var item in WalkLogical(this))
+        {
+            if (item is System.Windows.Controls.TextBlock tb) tb.Text = Localize(tb.Text, _language);
+            if (item is System.Windows.Controls.ContentControl cc && cc.Content is string content)
+                cc.Content = Localize(content, _language);
+            if (item is System.Windows.Controls.HeaderedContentControl hc && hc.Header is string header)
+                hc.Header = Localize(header, _language);
+            if (item is System.Windows.FrameworkElement fe && fe.ToolTip is string tip)
+                fe.ToolTip = Localize(tip, _language);
+        }
+        LanguageBox.SelectedIndex = _language == "en" ? 1 : 0;
+        _languageReady = true;
+    }
+
+    private static IEnumerable<object> WalkLogical(object root)
+    {
+        yield return root;
+        foreach (var child in System.Windows.LogicalTreeHelper.GetChildren(root).Cast<object>())
+            foreach (var nested in WalkLogical(child)) yield return nested;
+    }
+
+    private void LanguageBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!_languageReady || LanguageBox.SelectedItem is not System.Windows.Controls.ComboBoxItem item) return;
+        _language = item.Tag?.ToString() == "en" ? "en" : "ru";
+        ApplyLanguage();
+        SaveSettings();
+    }
+
     private string? AcPath => AcPathBox.Text.Trim().Length == 0 ? null : AcPathBox.Text.Trim();
 
     public MainWindow()
@@ -34,6 +112,7 @@ public partial class MainWindow : System.Windows.Window
         TryAutoDetect();
         LoadProfiles();
         ScanTracks(showMessages: false);
+        ApplyLanguage();
     }
 
     private void Log(string message)
@@ -513,7 +592,7 @@ public partial class MainWindow : System.Windows.Window
     private void SaveSettings_Click(object sender, System.Windows.RoutedEventArgs e) => SaveSettings();
     private void SaveSettings()
     {
-        var data = new { acPath = AcPathBox.Text.Trim(), serverExe = ServerExeBox.Text.Trim(), serverFolder = ServerFolderBox.Text.Trim() };
+        var data = new { acPath = AcPathBox.Text.Trim(), serverExe = ServerExeBox.Text.Trim(), serverFolder = ServerFolderBox.Text.Trim(), language = _language };
         File.WriteAllText(SettingsFile, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         Log("Settings saved.");
     }
@@ -527,6 +606,7 @@ public partial class MainWindow : System.Windows.Window
             AcPathBox.Text = GetString(r, "acPath", "");
             ServerExeBox.Text = GetString(r, "serverExe", "");
             ServerFolderBox.Text = GetString(r, "serverFolder", "");
+            _language = GetString(r, "language", "ru") == "en" ? "en" : "ru";
         }
         catch { }
     }
