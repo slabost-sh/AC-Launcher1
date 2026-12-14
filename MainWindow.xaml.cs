@@ -354,7 +354,8 @@ public partial class MainWindow : System.Windows.Window
             start.ArgumentList.Add("-ExeName");
             start.ArgumentList.Add(Path.GetFileName(appPath));
 
-            Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить помощник обновления.");
+            var updaterProcess = Process.Start(start);
+            if (updaterProcess == null) throw new InvalidOperationException("Не удалось запустить помощник обновления.");
             Log("Обновление проверено. Закрываем лаунчер для установки...");
             Close();
         }
