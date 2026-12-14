@@ -133,6 +133,8 @@ public partial class MainWindow : System.Windows.Window
     public MainWindow()
     {
         InitializeComponent();
+        if (EntryGrid.Columns.OfType<System.Windows.Controls.DataGridComboBoxColumn>().FirstOrDefault() is { } aiModeColumn)
+            aiModeColumn.ItemsSource = AiModeOptions;
         Directory.CreateDirectory(_dataDir);
         LoadSettings();
         TryAutoDetect();
