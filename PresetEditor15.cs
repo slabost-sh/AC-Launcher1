@@ -593,7 +593,8 @@ public sealed class IniKeyRow15(string section, string key, string value, string
             if (key is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN") return value is "" or "0" or "1" or "2";
             var booleanKey = key.EndsWith("_ALLOWED", StringComparison.Ordinal) ||
                 key is "LOCKED_ENTRY_LIST" or "LOOP_MODE" or "PICKUP_MODE_ENABLED" or "IS_OPEN" or
-                "RANDOMIZE" or "RANDOM_SKIN" or "REGISTER_TO_LOBBY" or "INFINITE" or "PIT_STOP_MANDATORY" or "FIXED_SETUP" or "__CM_DYNAMIC_TRACK_OFF" or
+                "RANDOMIZE" or "RANDOM_SKIN" or "REGISTER_TO_LOBBY" or "INFINITE" or "PIT_STOP_MANDATORY" or "FIXED_SETUP" or
+                "RACE_GAS_PENALTY_DISABLED" or "__CM_DYNAMIC_TRACK_OFF" or
                 "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
             return booleanKey && (value is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off");
         }
