@@ -75,6 +75,8 @@ public partial class MainWindow : System.Windows.Window
         ["ОТКРЫТЬ ПАПКУ PRESETS"] = "OPEN PRESETS FOLDER",
         ["＋ ДОБАВИТЬ ПАРАМЕТР"] = "＋ ADD SETTING",
         ["СЛУЧАЙНЫЕ СКИНЫ"] = "RANDOM SKINS",
+        ["Выбрать случайный скин для каждой машины из установленного серверного контента"] = "Pick a random skin for each car from the installed server content",
+        ["ACA3: teleport; ABAH: color change; ADAn: both"] = "ACA3: телепортация; ABAH: смена цвета; ADAn: оба параметра",
         ["ПЕРЕЧИТАТЬ"] = "RELOAD", ["СОХРАНИТЬ RULES"] = "SAVE RULES",
         ["СОХРАНИТЬ CONDITIONS"] = "SAVE CONDITIONS", ["СОХРАНИТЬ SESSIONS"] = "SAVE SESSIONS",
         ["СОХРАНИТЬ ADVANCED"] = "SAVE ADVANCED", ["СОХРАНИТЬ DETAILS"] = "SAVE DETAILS",
