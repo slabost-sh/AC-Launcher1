@@ -6,6 +6,7 @@ using System.Text;
 using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Windows.Data;
 using MessageBox = System.Windows.MessageBox;
 using MessageBoxButton = System.Windows.MessageBoxButton;
 using MessageBoxResult = System.Windows.MessageBoxResult;
@@ -707,6 +708,7 @@ public partial class MainWindow : System.Windows.Window
 
 
     private readonly System.Collections.ObjectModel.ObservableCollection<EntryRow> _entryRows = new();
+    private System.ComponentModel.ICollectionView? _entryRowsView;
     private string? SelectedPresetPath => (PresetsList.SelectedItem as PresetFolder)?.FullPath;
     private string? SelectedPresetCfg => SelectedPresetPath == null ? null : Path.Combine(SelectedPresetPath, "server_cfg.ini");
 
@@ -735,7 +737,18 @@ public partial class MainWindow : System.Windows.Window
                 _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase),SpectatorMode=V("SPECTATOR_MODE"),OriginalAiValue=V("AI"),RawBlock=b.Value});
             }
         }
-        EntryGrid.ItemsSource=_entryRows;
+        _entryRowsView = CollectionViewSource.GetDefaultView(_entryRows);
+        _entryRowsView.Filter = item =>
+        {
+            if (item is not EntryRow row) return false;
+            var query = EntrySearchBox.Text.Trim();
+            return query.Length == 0 || row.Model.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Skin.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.DriverName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Team.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                row.Guid.Contains(query, StringComparison.OrdinalIgnoreCase);
+        };
+        EntryGrid.ItemsSource=_entryRowsView;
         PresetDetailsText.Text=$"Папка: {Path.GetFileName(SelectedPresetPath)}\\nИзменения записываются в исходную папку пресета. Перед записью создаётся резервная копия.";
         LoadTrackPreview();
     }
@@ -768,6 +781,7 @@ public partial class MainWindow : System.Windows.Window
     }
     private static string SetIniValue(string text,string section,string key,string value)
         => PresetWorkspace.SetIniValue(text,section,key,value);
+    private void EntrySearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) => _entryRowsView?.Refresh();
     private void AddEntry_Click(object sender,System.Windows.RoutedEventArgs e)=>_entryRows.Add(new EntryRow());
     private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
     private void CloneEntry_Click(object sender,System.Windows.RoutedEventArgs e)
