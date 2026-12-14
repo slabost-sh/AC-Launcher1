@@ -163,18 +163,23 @@ public sealed class PresetWorkspace
         }).OrderByDescending(x => x.Created).ToArray();
     }
 
-    private void ValidateBackupDirectory(string backupDirectory)
+    private void ValidateBackupDirectory(string backupDirectory, string destinationPresetPath)
     {
         if (string.IsNullOrWhiteSpace(backupDirectory)) throw new ArgumentException("Не выбрана резервная копия.");
         var root = Path.GetFullPath(_backupRoot).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var full = Path.GetFullPath(backupDirectory).TrimEnd(Path.DirectorySeparatorChar);
-        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ||
-            !File.Exists(Path.Combine(full, "backup-info.json")))
+        var infoPath = Path.Combine(full, "backup-info.json");
+        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !File.Exists(infoPath))
             throw new UnauthorizedAccessException("Можно восстанавливать только резервные копии, созданные лаунчером.");
+        using var info = JsonDocument.Parse(File.ReadAllText(infoPath));
+        var backupName = info.RootElement.TryGetProperty("folderName", out var name) ? name.GetString() : null;
+        var destinationName = Path.GetFileName(Path.GetFullPath(destinationPresetPath).TrimEnd(Path.DirectorySeparatorChar));
+        if (!string.Equals(backupName, destinationName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Резервная копия принадлежит другому пресету.");
     }
     public void RestoreBackup(string backupDirectory, string destinationPresetPath)
     {
-        ValidateBackupDirectory(backupDirectory);
+        ValidateBackupDirectory(backupDirectory, destinationPresetPath);
         if (!Directory.Exists(backupDirectory)) throw new DirectoryNotFoundException(backupDirectory);
         BackupPreset(destinationPresetPath);
         var temp = destinationPresetPath + ".restore_" + Guid.NewGuid().ToString("N");
