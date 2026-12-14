@@ -137,7 +137,7 @@
                                 <Button Content="ОТКРЫТЬ ПАПКУ" Click="OpenPresetsFolder_Click"/>
                             </WrapPanel>
                         </StackPanel>
-                        <ListBox x:Name="PresetsList" SelectionChanged="PresetsList_SelectionChanged"
+                        <ListBox x:Name="PresetsList" SelectionChanged="PresetsList_SelectionChanged" MouseDoubleClick="PresetsList_MouseDoubleClick"
                                  Background="#11151B" Foreground="#EEF1F5" BorderBrush="#343C49"
                                  DisplayMemberPath="DisplayName"/>
                     </DockPanel>
