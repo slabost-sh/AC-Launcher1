@@ -852,41 +852,109 @@ public partial class MainWindow : System.Windows.Window
     }
     private void LaunchSelectedPreset()
     {
-        if(PresetsList.SelectedItem is not PresetFolder p){MessageBox.Show("Выбери сервер в списке «Мои серверы».");return;}
-        var exe=ServerExeBox.Text.Trim();if(!File.Exists(exe)){MessageBox.Show("Не найден acServer.exe. Проверь путь в настройках.");return;}
-        if(_serverProcess is{HasExited:false})return;
-        var cfg=Path.Combine(Path.GetDirectoryName(exe)!,"cfg");if(!Directory.Exists(cfg)){MessageBox.Show("Не найдена папка cfg рядом с acServer.exe.");return;}
+        if (PresetsList.SelectedItem is not PresetFolder preset)
+        {
+            MessageBox.Show("Выбери сервер в списке «Мои серверы».");
+            return;
+        }
+
+        var exe = ServerExeBox.Text.Trim();
+        if (!File.Exists(exe))
+        {
+            MessageBox.Show("Не найден acServer.exe. Проверь путь в настройках.");
+            return;
+        }
+        if (_serverProcess is { HasExited: false }) return;
+
+        var cfg = Path.Combine(Path.GetDirectoryName(exe)!, "cfg");
+        if (!Directory.Exists(cfg))
+        {
+            MessageBox.Show("Не найдена папка cfg рядом с acServer.exe.");
+            return;
+        }
+
+        // MAIN and ENTRY LIST are mandatory. Optional files absent from this preset
+        // must be removed from cfg, otherwise a previous preset can leak into this run.
+        var required = new[] { "server_cfg.ini", "entry_list.ini" };
+        var optional = new[] { "extra_cfg.yml", "csp_extra_options.ini", "data_track_params.ini" };
+        var all = required.Concat(optional).ToArray();
+        var missingRequired = required.Where(name => !File.Exists(Path.Combine(preset.FullPath, name))).ToArray();
+        if (missingRequired.Length > 0)
+        {
+            MessageBox.Show("Нельзя запустить пресет: отсутствуют обязательные файлы " +
+                string.Join(", ", missingRequired) + ".", "Ошибка пресета",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var backupDir = Path.Combine(cfg, "launcher-backups", DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
+        var changed = new List<string>();
+        var backedUp = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var backupDir=Path.Combine(cfg,"launcher-backups",DateTime.Now.ToString("yyyyMMdd_HHmmss_fff"));
-            var staged=new[]{"server_cfg.ini","entry_list.ini","extra_cfg.yml","csp_extra_options.ini","data_track_params.ini"};
-            var activated = new List<string>();
-            var missing = new List<string>();
-            foreach(var name in staged)
+            foreach (var name in all)
             {
-                var src=Path.Combine(p.FullPath,name);
-                var dst=Path.Combine(cfg,name);
-                if(!File.Exists(src)) { missing.Add(name); continue; }
-                if(File.Exists(dst))
+                var destination = Path.Combine(cfg, name);
+                if (File.Exists(destination))
                 {
                     Directory.CreateDirectory(backupDir);
-                    File.Copy(dst,Path.Combine(backupDir,name),true);
+                    File.Copy(destination, Path.Combine(backupDir, name), true);
+                    backedUp.Add(name);
                 }
-                File.Copy(src,dst,true);
-                activated.Add(name);
             }
-            if(activated.Count==0)
-                throw new InvalidOperationException("В выбранном пресете нет файлов конфигурации для активации.");
+
+            foreach (var name in required)
+            {
+                File.Copy(Path.Combine(preset.FullPath, name), Path.Combine(cfg, name), true);
+                changed.Add(name);
+            }
+
+            foreach (var name in optional)
+            {
+                var source = Path.Combine(preset.FullPath, name);
+                var destination = Path.Combine(cfg, name);
+                if (File.Exists(source))
+                {
+                    File.Copy(source, destination, true);
+                    changed.Add(name);
+                }
+                else if (File.Exists(destination))
+                {
+                    File.Delete(destination);
+                    changed.Add(name);
+                }
+            }
+
             StartServerProcess(exe);
-            Log("Запущен пресет "+p.FolderName+"; активированы: "+string.Join(", ",activated));
-            if(missing.Count>0)
-                MessageBox.Show("Пресет запущен. В нём отсутствуют файлы: "+string.Join(", ",missing)+
-                    Environment.NewLine+Environment.NewLine+
-                    "Соответствующие файлы в cfg не изменялись. Если они относятся к предыдущему пресету, проверь их вручную.",
-                    "Предупреждение при запуске",MessageBoxButton.OK,MessageBoxImage.Warning);
+            Log("Запущен пресет " + preset.FolderName + "; применены файлы: " +
+                string.Join(", ", changed));
+            if (Directory.Exists(backupDir))
+                Log("Предыдущие файлы cfg сохранены: " + backupDir);
         }
-        catch(Exception ex){MessageBox.Show("Не удалось активировать и запустить пресет: "+ex.Message);}
+        catch (Exception ex)
+        {
+            // Roll back every file touched during activation before showing the error.
+            foreach (var name in changed.AsEnumerable().Reverse())
+            {
+                var destination = Path.Combine(cfg, name);
+                try
+                {
+                    if (backedUp.Contains(name))
+                        File.Copy(Path.Combine(backupDir, name), destination, true);
+                    else if (File.Exists(destination))
+                        File.Delete(destination);
+                }
+                catch (Exception rollbackError)
+                {
+                    Log("Ошибка отката " + name + ": " + rollbackError.Message);
+                }
+            }
+            MessageBox.Show("Не удалось активировать пресет. Изменения cfg отменены, насколько это возможно.\n\n" +
+                ex.Message + (Directory.Exists(backupDir) ? "\n\nРезервная копия: " + backupDir : ""),
+                "Ошибка запуска", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
+
     private void StartServerProcess(string exe)
     {
         var psi=new ProcessStartInfo(exe){WorkingDirectory=Path.GetDirectoryName(exe)!,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
