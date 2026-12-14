@@ -6,8 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>ACLauncher</AssemblyName>
-    <Version>1.2.5</Version>
-    <FileVersion>1.2.5.0</FileVersion>
+    <Version>1.2.6</Version>
+    <FileVersion>1.2.6.0</FileVersion>
     <Product>AC Launcher</Product>
     <RootNamespace>ACLauncher</RootNamespace>
   </PropertyGroup>
