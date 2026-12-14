@@ -14,6 +14,7 @@ public partial class MainWindow
     private readonly Dictionary<string, DataGrid> _sectionGrids15 = new(StringComparer.Ordinal);
     private TextBox? _extraCfgEditor15;
     private TextBox? _detailsEditor15;
+    private readonly Dictionary<string, TextBox> _rawPresetEditors15 = new(StringComparer.OrdinalIgnoreCase);
 
     private void InitializePresetEditor15()
     {
@@ -44,15 +45,20 @@ public partial class MainWindow
         _sectionGrids15[category] = grid;
         if (category == "ADVANCED")
         {
-            var yamlPanel = new StackPanel { Margin = new Thickness(0,10,0,0) };
-            yamlPanel.Children.Add(new TextBlock { Text = "extra_cfg.yml • исходный YAML (сохранение текста без преобразования)", FontWeight = FontWeights.Bold, Margin = new Thickness(0,4,0,4) });
-            _extraCfgEditor15 = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 180, MaxHeight = 250, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
-            yamlPanel.Children.Add(_extraCfgEditor15);
-            var saveYaml = new Button { Content = "СОХРАНИТЬ extra_cfg.yml" };
-            saveYaml.Click += (_, _) => SaveExtraCfg15();
-            yamlPanel.Children.Add(saveYaml);
-            DockPanel.SetDock(yamlPanel, Dock.Bottom); root.Children.Add(yamlPanel);
+            var rawTabs = new TabControl { MinHeight = 240, Margin = new Thickness(0,10,0,0) };
+            foreach (var fileName in new[] { "extra_cfg.yml", "csp_extra_options.ini", "data_track_params.ini" })
+            {
+                var panel = new DockPanel { Margin = new Thickness(6) };
+                var editor = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, FontFamily = new System.Windows.Media.FontFamily("Consolas") };
+                _rawPresetEditors15[fileName] = editor;
+                if (fileName == "extra_cfg.yml") _extraCfgEditor15 = editor;
+                var saveRaw = new Button { Content = "СОХРАНИТЬ " + fileName, HorizontalAlignment = HorizontalAlignment.Left };
+                saveRaw.Click += (_, _) => SaveRawPresetFile15(fileName);
+                DockPanel.SetDock(saveRaw, Dock.Bottom); panel.Children.Add(saveRaw); panel.Children.Add(editor);
+                rawTabs.Items.Add(new TabItem { Header = fileName, Content = panel });
+            }
+            DockPanel.SetDock(rawTabs, Dock.Bottom); root.Children.Add(rawTabs);
         }
         if (category == "DETAILS")
         {
@@ -71,8 +77,11 @@ public partial class MainWindow
         foreach (var category in _sectionGrids15.Keys.ToArray()) LoadIniCategory15(category);
         var folder = SelectedPresetPath;
         if (folder == null) return;
-        var yaml = Path.Combine(folder, "extra_cfg.yml");
-        if (_extraCfgEditor15 != null) _extraCfgEditor15.Text = File.Exists(yaml) ? File.ReadAllText(yaml) : "";
+        foreach (var pair in _rawPresetEditors15)
+        {
+            var rawPath = Path.Combine(folder, pair.Key);
+            pair.Value.Text = File.Exists(rawPath) ? File.ReadAllText(rawPath) : "";
+        }
         var json = Path.Combine(folder, "cm_content", "content.json");
         if (_detailsEditor15 != null) _detailsEditor15.Text = File.Exists(json) ? File.ReadAllText(json) : "Файл cm_content/content.json отсутствует.";
     }
@@ -120,19 +129,21 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show("Не удалось сохранить " + category + ": " + ex.Message); }
     }
 
-    private void SaveExtraCfg15()
+    private void SaveExtraCfg15() => SaveRawPresetFile15("extra_cfg.yml");
+
+    private void SaveRawPresetFile15(string fileName)
     {
         var folder = SelectedPresetPath;
-        if (folder == null || _extraCfgEditor15 == null) return;
-        var path = Path.Combine(folder, "extra_cfg.yml");
+        if (folder == null || !_rawPresetEditors15.TryGetValue(fileName, out var editor)) return;
+        var path = Path.Combine(folder, fileName);
         try
         {
             _workspace.BackupPreset(folder);
-            File.WriteAllText(path, _extraCfgEditor15.Text, new UTF8Encoding(false));
-            Log("Сохранён extra_cfg.yml выбранного пресета.");
-            MessageBox.Show("extra_cfg.yml сохранён. Перед записью создана полная резервная копия пресета.");
+            File.WriteAllText(path, editor.Text, new UTF8Encoding(false));
+            Log("Сохранён " + fileName + " выбранного пресета.");
+            MessageBox.Show(fileName + " сохранён. Перед записью создана полная резервная копия пресета.");
         }
-        catch (Exception ex) { MessageBox.Show("Ошибка сохранения YAML: " + ex.Message); }
+        catch (Exception ex) { MessageBox.Show("Ошибка сохранения " + fileName + ": " + ex.Message); }
     }
 
     private static bool IsRulesKey15(string section, string key)
@@ -167,7 +178,9 @@ public partial class MainWindow
         var s = section.ToUpperInvariant(); var k = key.ToUpperInvariant();
         return s.Contains("FTP") || s.Contains("PLUGIN") || s.Contains("CM_") ||
             k.Contains("FTP") || k.Contains("PLUGIN") || k.Contains("WEB") || k.Contains("HTTP") ||
-            k.Contains("PORT") || k.Contains("AUTH") || k.StartsWith("__CM_");
+            k.Contains("PORT") || k.Contains("AUTH") || k.StartsWith("__CM_") ||
+            (!IsRulesKey15(section, key) && !IsConditionsKey15(section, key) &&
+             !IsSessionsKey15(section, key) && !IsDetailsKey15(section, key));
     }
     private static bool IsDetailsKey15(string section, string key)
     {
