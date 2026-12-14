@@ -748,7 +748,7 @@ public partial class MainWindow : System.Windows.Window
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase),SpectatorMode=V("SPECTATOR_MODE"),OriginalAiValue=V("AI"),RawBlock=b.Value});
             }
         }
         EntryGrid.ItemsSource=_entryRows;
@@ -812,7 +812,9 @@ public partial class MainWindow : System.Windows.Window
                 block=SetEntryValue15(block,"GUID",row.Guid);
                 block=SetEntryValue15(block,"BALLAST",string.IsNullOrWhiteSpace(row.Ballast)?"0":row.Ballast);
                 block=SetEntryValue15(block,"RESTRICTOR",string.IsNullOrWhiteSpace(row.Restrictor)?"0":row.Restrictor);
-                block=SetEntryValue15(block,"AI",row.Ai?"1":"0");
+                var originalAiEnabled=row.OriginalAiValue=="1"||row.OriginalAiValue.Equals("fixed",StringComparison.OrdinalIgnoreCase)||row.OriginalAiValue.Equals("true",StringComparison.OrdinalIgnoreCase);
+                var aiValue=row.Ai==originalAiEnabled&&!string.IsNullOrEmpty(row.OriginalAiValue)?row.OriginalAiValue:(row.Ai?"1":"0");
+                block=SetEntryValue15(block,"AI",aiValue);
                 block=SetEntryValue15(block,"SPECTATOR_MODE",string.IsNullOrWhiteSpace(row.SpectatorMode)?"0":row.SpectatorMode);
                 if(!block.EndsWith(Environment.NewLine,StringComparison.Ordinal))block+=Environment.NewLine;
                 blocks.Add(block);
@@ -958,4 +960,4 @@ public class ServerProfile
     public List<string> Cars { get; set; } = new();
 }
 
-public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
+public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} public string SpectatorMode{get;set;}="0"; public string OriginalAiValue{get;set;}=""; public string RawBlock{get;set;}=""; }
