@@ -610,26 +610,7 @@ public partial class MainWindow : System.Windows.Window
     }
 
 
-    private string? PresetsDirectory
-    {
-        get
-        {
-            var serverRoot = ServerFolderBox.Text.Trim();
-            if (!string.IsNullOrWhiteSpace(serverRoot))
-            {
-                var direct = Path.Combine(serverRoot, "presets");
-                if (Directory.Exists(direct)) return direct;
-                var nested = Path.Combine(serverRoot, "server", "presets");
-                if (Directory.Exists(nested)) return nested;
-            }
-            if (AcPath != null)
-            {
-                var detected = Path.Combine(AcPath, "server", "presets");
-                if (Directory.Exists(detected)) return detected;
-            }
-            return null;
-        }
-    }
+    private string? PresetsDirectory => PresetWorkspace.FindPresetsDirectory(ServerFolderBox.Text.Trim(), AcPath);
 
     private void RefreshPresets_Click(object sender, System.Windows.RoutedEventArgs e) => RefreshPresets(showMessages: true);
 
