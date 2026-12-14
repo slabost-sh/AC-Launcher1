@@ -727,7 +727,7 @@ public partial class MainWindow : System.Windows.Window
             foreach(System.Text.RegularExpressions.Match b in blocks)
             {
                 string V(string k)=>IniBlockValue(b.Value,k);
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase)});
+                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=V("SKIN"),DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),Ai=V("AI")=="1"||V("AI").Equals("fixed",StringComparison.OrdinalIgnoreCase)||V("AI").Equals("true",StringComparison.OrdinalIgnoreCase),RawBlock=b.Value});
             }
         }
         EntryGrid.ItemsSource=_entryRows;
@@ -750,8 +750,8 @@ public partial class MainWindow : System.Windows.Window
     }
     private void BackupPresetFile(string path)
     {
-        var folder=Path.Combine(SelectedPresetPath!,"backups");Directory.CreateDirectory(folder);
-        File.Copy(path,Path.Combine(folder,Path.GetFileName(path)+"."+DateTime.Now.ToString("yyyyMMdd_HHmmss_fff")+".bak"),false);
+        if (SelectedPresetPath == null) throw new InvalidOperationException("Пресет не выбран.");
+        _workspace.BackupPreset(SelectedPresetPath);
     }
     private void SaveMainPreset_Click(object sender,System.Windows.RoutedEventArgs e)
     {
@@ -770,8 +770,68 @@ public partial class MainWindow : System.Windows.Window
     private void DeleteEntry_Click(object sender,System.Windows.RoutedEventArgs e){if(EntryGrid.SelectedItem is EntryRow r)_entryRows.Remove(r);}
     private void SaveEntryList_Click(object sender,System.Windows.RoutedEventArgs e)
     {
-        if(SelectedPresetPath==null)return;var path=Path.Combine(SelectedPresetPath,"entry_list.ini");
-        try{if(File.Exists(path))BackupPresetFile(path);var b=new StringBuilder();for(int i=0;i<_entryRows.Count;i++){var r=_entryRows[i];b.AppendLine($"[CAR_{i}]");b.AppendLine("MODEL="+r.Model);b.AppendLine("SKIN="+r.Skin);b.AppendLine("SPECTATOR_MODE=0");b.AppendLine("DRIVERNAME="+r.DriverName);b.AppendLine("TEAM="+r.Team);b.AppendLine("GUID="+r.Guid);b.AppendLine("BALLAST="+(r.Ballast==""?"0":r.Ballast));b.AppendLine("RESTRICTOR="+(r.Restrictor==""?"0":r.Restrictor));b.AppendLine("AI="+(r.Ai?"1":"0"));b.AppendLine();}File.WriteAllText(path,b.ToString(),new UTF8Encoding(false));Log("Сохранён entry_list.ini выбранного пресета.");MessageBox.Show("Список машин сохранён.");}catch(Exception ex){MessageBox.Show("Ошибка записи: "+ex.Message);}
+        if(SelectedPresetPath==null)return;
+        var path=Path.Combine(SelectedPresetPath,"entry_list.ini");
+        try
+        {
+            var original=File.Exists(path)?File.ReadAllText(path):"";
+            var matches=System.Text.RegularExpressions.Regex.Matches(original,@"(?ms)^\s*\[CAR_\d+\]\s*.*?(?=^\s*\[|\z)");
+            var blocks=new List<string>();
+            for(var i=0;i<_entryRows.Count;i++)
+            {
+                var row=_entryRows[i];
+                var block=i<matches.Count?matches[i].Value:"[CAR_"+i+"]"+Environment.NewLine;
+                block=System.Text.RegularExpressions.Regex.Replace(block,@"(?m)^\s*\[CAR_\d+\]\s*$","[CAR_"+i+"]");
+                block=SetEntryValue15(block,"MODEL",row.Model);
+                block=SetEntryValue15(block,"SKIN",row.Skin);
+                block=SetEntryValue15(block,"DRIVERNAME",row.DriverName);
+                block=SetEntryValue15(block,"TEAM",row.Team);
+                block=SetEntryValue15(block,"GUID",row.Guid);
+                block=SetEntryValue15(block,"BALLAST",string.IsNullOrWhiteSpace(row.Ballast)?"0":row.Ballast);
+                block=SetEntryValue15(block,"RESTRICTOR",string.IsNullOrWhiteSpace(row.Restrictor)?"0":row.Restrictor);
+                block=SetEntryValue15(block,"AI",row.Ai?"1":"0");
+                if(!block.EndsWith(Environment.NewLine,StringComparison.Ordinal))block+=Environment.NewLine;
+                blocks.Add(block);
+            }
+            var output=new StringBuilder();var cursor=0;
+            for(var i=0;i<matches.Count;i++)
+            {
+                var m=matches[i];
+                output.Append(original,cursor,m.Index-cursor);
+                if(i<blocks.Count)output.Append(blocks[i]);
+                cursor=m.Index+m.Length;
+            }
+            output.Append(original,cursor,original.Length-cursor);
+            if(blocks.Count>matches.Count)
+            {
+                if(output.Length>0&&!output.ToString().EndsWith(Environment.NewLine,StringComparison.Ordinal))output.AppendLine();
+                for(var i=matches.Count;i<blocks.Count;i++)output.AppendLine(blocks[i]);
+            }
+            _workspace.BackupPreset(SelectedPresetPath);
+            File.WriteAllText(path,output.ToString(),new UTF8Encoding(false));
+            Log("Сохранён entry_list.ini выбранного пресета с сохранением неизвестных полей.");
+            MessageBox.Show("Список машин сохранён. Неизвестные параметры и комментарии исходных CAR-секций сохранены.");
+            LoadPresetEditor();
+        }
+        catch(Exception ex){MessageBox.Show("Ошибка записи: "+ex.Message);}
+    }
+    private static string SetEntryValue15(string block,string key,string value)
+    {
+        var lines=block.Replace("\r\n","\n").Split('\n').ToList();
+        var found=false;
+        for(var i=0;i<lines.Count;i++)
+        {
+            var eq=lines[i].IndexOf('=');
+            if(eq<=0||!lines[i][..eq].Trim().Equals(key,StringComparison.OrdinalIgnoreCase))continue;
+            lines[i]=lines[i][..(eq+1)]+value;found=true;break;
+        }
+        if(!found)
+        {
+            var at=lines.Count;
+            while(at>0&&lines[at-1].Length==0)at--;
+            lines.Insert(at,key+"="+value);
+        }
+        return string.Join(Environment.NewLine,lines);
     }
     private void LaunchSelectedPreset()
     {
@@ -860,4 +920,4 @@ public class ServerProfile
     public List<string> Cars { get; set; } = new();
 }
 
-public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} }
+public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public bool Ai{get;set;} public string RawBlock{get;set;}=""; }
