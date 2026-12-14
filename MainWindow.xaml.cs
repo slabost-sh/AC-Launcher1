@@ -733,7 +733,7 @@ public partial class MainWindow : System.Windows.Window
     }
     private static string IniBlockValue(string block,string key)
     {
-        foreach(var line in block.Split(new[]{"\\r\\n","\\n"},StringSplitOptions.None)){var p=line.IndexOf('=');if(p>0&&line[..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase))return line[(p+1)..].Trim();}
+        foreach(var line in block.Split(new[]{"\r\n","\n"},StringSplitOptions.None)){var p=line.IndexOf('=');if(p>0&&line[..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase))return line[(p+1)..].Trim();}
         return "";
     }
     private void LoadTrackPreview()
@@ -758,7 +758,7 @@ public partial class MainWindow : System.Windows.Window
     }
     private static string SetIniValue(string text,string section,string key,string value)
     {
-        var lines=text.Replace("\\r\\n","\\n").Split('\\n').ToList();var current="";var found=false;
+        var lines=text.Replace("\r\n","\n").Split('\n').ToList();var current="";var found=false;
         for(int i=0;i<lines.Count;i++){var s=lines[i].Trim();if(s.StartsWith("[")&&s.EndsWith("]")){current=s[1..^1].Trim();continue;}if(current.Equals(section,StringComparison.OrdinalIgnoreCase)){var p=lines[i].IndexOf('=');if(p>0&&lines[i][..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase)){lines[i]=lines[i][..(p+1)]+value;found=true;break;}}}
         if(!found){var idx=lines.FindIndex(l=>l.Trim().Equals("["+section+"]",StringComparison.OrdinalIgnoreCase));if(idx<0){lines.Add("["+section+"]");idx=lines.Count-1;}var at=idx+1;while(at<lines.Count&&!lines[at].TrimStart().StartsWith("["))at++;lines.Insert(at,key+"="+value);}
         return string.Join(Environment.NewLine,lines);
