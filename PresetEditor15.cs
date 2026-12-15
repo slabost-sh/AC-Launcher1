@@ -694,11 +694,10 @@ public sealed class IniKeyRow15(string section, string key, string value, string
         "__CM_QUALIFY_OFF", "__CM_RACE_OFF"
     };
 
-    private static readonly string[] MultiplierKeys =
-    {
-        "DAMAGE_MULT", "FUEL_RATE", "TYRE_WEAR_RATE", "TIRE_WEAR_RATE",
-        "FUEL_CONSUMPTION", "TYRE_CONSUMPTION", "TIRE_CONSUMPTION"
-    };
+    private static readonly string[] MultiplierKeys = { "FUEL_RATE", "TYRE_WEAR_RATE", "TIRE_WEAR_RATE" };
+    private static readonly string[] DamageKeys = { "DAMAGE_MULTIPLIER" };
+    private static readonly string[] SessionTimeKeys = { "TIME", "WAIT_TIME", "DURATION" };
+    private static readonly string[] LapCountKeys = { "LAPS" };
 
     public string Section { get; } = section;
     public string Key { get; } = key;
@@ -707,24 +706,23 @@ public sealed class IniKeyRow15(string section, string key, string value, string
     public bool IsVirtual { get; set; }
     public string InitialValue { get; set; } = value;
 
-    // Known enumerations use a selector. Unknown/custom INI keys remain editable
-    // as text so the launcher never guesses their accepted values.
+    // Known settings are selected from lists. Unknown INI keys remain editable
+    // because their accepted values cannot safely be inferred.
     public bool IsChoice
     {
         get
         {
             var k = Key.ToUpperInvariant();
             var v = Value.Trim().ToLowerInvariant();
-            if (k is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN" or "AI")
-                return true;
-            if (BooleanKeys.Contains(k, StringComparer.Ordinal))
-                return true;
+            if (k is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN" or "AI") return true;
+            if (BooleanKeys.Contains(k, StringComparer.Ordinal)) return true;
             if (k.EndsWith("_ALLOWED", StringComparison.Ordinal) &&
                 (v is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off"))
                 return true;
-            if (MultiplierKeys.Contains(k, StringComparer.Ordinal))
-                return true;
-            return false;
+            return MultiplierKeys.Contains(k, StringComparer.Ordinal) ||
+                DamageKeys.Contains(k, StringComparer.Ordinal) ||
+                SessionTimeKeys.Contains(k, StringComparer.Ordinal) ||
+                LapCountKeys.Contains(k, StringComparer.Ordinal);
         }
     }
 
@@ -735,28 +733,27 @@ public sealed class IniKeyRow15(string section, string key, string value, string
             var k = Key.ToUpperInvariant();
             var v = Value.Trim();
             var normalized = v.ToLowerInvariant();
+            string[] AddCurrent(string[] options) =>
+                v.Length > 0 && !options.Contains(v, StringComparer.OrdinalIgnoreCase)
+                    ? options.Append(v).ToArray() : options;
 
-            if (k is "ABS_ALLOWED" or "TC_ALLOWED")
-                return new[] { "0", "1", "2" };
-            if (k == "IS_OPEN")
-                return new[] { "0", "1", "2" };
-            if (k == "AI")
-                return new[] { "none", "auto", "fixed" };
-            if (BooleanKeys.Contains(k, StringComparer.Ordinal) ||
-                k.EndsWith("_ALLOWED", StringComparison.Ordinal))
+            if (k is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN") return new[] { "0", "1", "2" };
+            if (k == "AI") return new[] { "none", "auto", "fixed" };
+            if (BooleanKeys.Contains(k, StringComparer.Ordinal) || k.EndsWith("_ALLOWED", StringComparison.Ordinal))
             {
                 if (normalized is "true" or "false") return new[] { "false", "true" };
                 if (normalized is "yes" or "no") return new[] { "no", "yes" };
                 if (normalized is "on" or "off") return new[] { "off", "on" };
                 return new[] { "0", "1" };
             }
+            if (DamageKeys.Contains(k, StringComparer.Ordinal))
+                return AddCurrent(new[] { "0", "25", "50", "75", "100", "125", "150", "200", "300", "500" });
             if (MultiplierKeys.Contains(k, StringComparer.Ordinal))
-            {
-                var options = new[] { "0", "25", "50", "75", "100", "125", "150", "200", "300" };
-                return v.Length > 0 && !options.Contains(v, StringComparer.Ordinal)
-                    ? options.Append(v).ToArray()
-                    : options;
-            }
+                return AddCurrent(new[] { "0", "0.25", "0.5", "0.75", "1", "1.25", "1.5", "2", "3", "5" });
+            if (SessionTimeKeys.Contains(k, StringComparer.Ordinal))
+                return AddCurrent(new[] { "0", "5", "10", "15", "20", "30", "45", "60", "90", "120" });
+            if (LapCountKeys.Contains(k, StringComparer.Ordinal))
+                return AddCurrent(new[] { "1", "3", "5", "8", "10", "15", "20", "30", "50" });
             return v.Length == 0 ? Array.Empty<string>() : new[] { v };
         }
     }
