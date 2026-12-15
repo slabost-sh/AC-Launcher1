@@ -849,6 +849,11 @@ public partial class MainWindow : System.Windows.Window
         var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
         EditTrackConfig.Items.Clear();
         EditTrackConfig.Items.Add("");
+        if (string.IsNullOrWhiteSpace(contentRoot) || !Directory.Exists(contentRoot))
+        {
+            EditTrackConfig.SelectedIndex = 0;
+            return;
+        }
         var layouts = Path.Combine(contentRoot, "tracks", track, "configs");
         if (Directory.Exists(layouts))
             foreach (var dir in Directory.GetDirectories(layouts).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
@@ -863,6 +868,12 @@ public partial class MainWindow : System.Windows.Window
         var clientContent = string.IsNullOrWhiteSpace(AcPath) ? "" : Path.Combine(AcPath, "content");
         var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
         var safeModel = row.Model?.Trim() ?? "";
+        if (string.IsNullOrWhiteSpace(contentRoot) || string.IsNullOrWhiteSpace(safeModel) ||
+            !string.Equals(Path.GetFileName(safeModel), safeModel, StringComparison.Ordinal))
+        {
+            row.AvailableSkins = Array.Empty<string>();
+            return;
+        }
         var skins = Path.Combine(contentRoot, "cars", safeModel, "skins");
         row.AvailableSkins = Directory.Exists(skins)
             ? Directory.GetDirectories(skins).Select(Path.GetFileName).Where(n => !string.IsNullOrWhiteSpace(n))
