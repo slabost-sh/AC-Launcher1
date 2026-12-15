@@ -107,31 +107,64 @@ public partial class MainWindow
 
     private static DataGridTemplateColumn CreateIniValueColumn15()
     {
-        var display = new FrameworkElementFactory(typeof(TextBlock));
-        display.SetBinding(TextBlock.TextProperty, new Binding(nameof(IniKeyRow15.Value)));
-        var displayTemplate = new DataTemplate { VisualTree = display };
+        var displayRoot = new FrameworkElementFactory(typeof(Grid));
+        var displayText = new FrameworkElementFactory(typeof(TextBlock));
+        displayText.SetBinding(TextBlock.TextProperty, new Binding(nameof(IniKeyRow15.Value)));
+        var displayTextStyle = new Style(typeof(TextBlock));
+        displayTextStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+        var hideDisplayText = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
+        hideDisplayText.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        displayTextStyle.Triggers.Add(hideDisplayText);
+        displayText.SetValue(FrameworkElement.StyleProperty, displayTextStyle);
+        displayRoot.AppendChild(displayText);
+
+        // Render known values as live selectors, not hidden editors requiring
+        // a double-click. Arbitrary/unknown keys retain the text editor below.
+        var displayCombo = new FrameworkElementFactory(typeof(ComboBox));
+        displayCombo.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(IniKeyRow15.ValueOptions)));
+        displayCombo.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(IniKeyRow15.Value))
+            { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        var displayComboStyle = new Style(typeof(ComboBox));
+        displayComboStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        var showDisplayCombo = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
+        showDisplayCombo.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+        displayComboStyle.Triggers.Add(showDisplayCombo);
+        displayCombo.SetValue(FrameworkElement.StyleProperty, displayComboStyle);
+        displayRoot.AppendChild(displayCombo);
+
         var editorRoot = new FrameworkElementFactory(typeof(Grid));
         var textBox = new FrameworkElementFactory(typeof(TextBox));
-        textBox.SetBinding(TextBox.TextProperty, new Binding(nameof(IniKeyRow15.Value)) { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        textBox.SetBinding(TextBox.TextProperty, new Binding(nameof(IniKeyRow15.Value))
+            { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         var textStyle = new Style(typeof(TextBox));
         textStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
-        var hideTextForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
-        hideTextForBoolean.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
-        textStyle.Triggers.Add(hideTextForBoolean);
+        var hideTextForChoice = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
+        hideTextForChoice.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        textStyle.Triggers.Add(hideTextForChoice);
         textBox.SetValue(FrameworkElement.StyleProperty, textStyle);
         editorRoot.AppendChild(textBox);
+
         var combo = new FrameworkElementFactory(typeof(ComboBox));
         combo.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(IniKeyRow15.ValueOptions)));
-        combo.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(IniKeyRow15.Value)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        combo.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(IniKeyRow15.Value))
+            { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         var comboStyle = new Style(typeof(ComboBox));
         comboStyle.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
-        var showComboForBoolean = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
-        showComboForBoolean.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
-        comboStyle.Triggers.Add(showComboForBoolean);
+        var showCombo = new DataTrigger { Binding = new Binding(nameof(IniKeyRow15.IsChoice)), Value = true };
+        showCombo.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+        comboStyle.Triggers.Add(showCombo);
         combo.SetValue(FrameworkElement.StyleProperty, comboStyle);
         editorRoot.AppendChild(combo);
-        return new DataGridTemplateColumn { Header = "VALUE", CellTemplate = displayTemplate, CellEditingTemplate = new DataTemplate { VisualTree = editorRoot }, Width = new DataGridLength(1, DataGridLengthUnitType.Star) };
+
+        return new DataGridTemplateColumn
+        {
+            Header = "VALUE",
+            CellTemplate = new DataTemplate { VisualTree = displayRoot },
+            CellEditingTemplate = new DataTemplate { VisualTree = editorRoot },
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+        };
     }
+
     private void ApplyPresetEditorLanguage15()
     {
         if (EntryGrid.Columns.Count > 8)
