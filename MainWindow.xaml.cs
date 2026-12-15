@@ -767,6 +767,7 @@ public partial class MainWindow : System.Windows.Window
             return true;
         };
         EntryGrid.ItemsSource=_entryRowsView;
+        RefreshEntryChoiceLists15();
         PresetDetailsText.Text=$"Папка: {Path.GetFileName(SelectedPresetPath)}\\nИзменения записываются в исходную папку пресета. Перед записью создаётся резервная копия.";
         LoadTrackPreview();
     }
@@ -820,6 +821,22 @@ public partial class MainWindow : System.Windows.Window
         }
         if (EntryGrid.Columns.FirstOrDefault() is System.Windows.Controls.DataGridComboBoxColumn modelColumn)
             modelColumn.ItemsSource = availableCars;
+    }
+
+    private void RefreshEntryChoiceLists15()
+    {
+        string[] WithCurrent(string[] defaults, Func<EntryRow, string> selector) =>
+            defaults.Concat(_entryRows.Select(selector).Where(v => !string.IsNullOrWhiteSpace(v)))
+                .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (EntryGrid.Columns.Count > 7)
+        {
+            if (EntryGrid.Columns[5] is System.Windows.Controls.DataGridComboBoxColumn ballast)
+                ballast.ItemsSource = WithCurrent(new[] { "0", "25", "50", "75", "100", "150", "200", "300" }, r => r.Ballast);
+            if (EntryGrid.Columns[6] is System.Windows.Controls.DataGridComboBoxColumn restrictor)
+                restrictor.ItemsSource = WithCurrent(new[] { "0", "10", "20", "30", "40", "50", "75", "100" }, r => r.Restrictor);
+            if (EntryGrid.Columns[7] is System.Windows.Controls.DataGridComboBoxColumn spectator)
+                spectator.ItemsSource = WithCurrent(new[] { "0", "1" }, r => r.SpectatorMode);
+        }
     }
 
     private void EditTrack_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
