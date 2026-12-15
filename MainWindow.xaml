@@ -147,7 +147,7 @@
         <DockPanel Grid.Row="2" Margin="4,12,0,0">
             <TextBlock Text="AC LAUNCHER • WPF • AI TRAFFIC: ASSETTOSERVER"
                        Foreground="{StaticResource MutedBrush}" FontSize="10"/>
-            <TextBlock DockPanel.Dock="Right" Text="Версия 1.5.0" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
+            <TextBlock DockPanel.Dock="Right" Text="Версия 1.5.2" Foreground="{StaticResource MutedBrush}" FontSize="10"/>
         </DockPanel>
     </Grid>
 </Window>
