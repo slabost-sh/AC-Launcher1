@@ -174,6 +174,16 @@ public partial class MainWindow
         if (!_sectionGrids15.TryGetValue(category, out var grid)) return;
         var cfg = SelectedPresetCfg;
         if (cfg == null || !File.Exists(cfg)) { grid.ItemsSource = null; _sectionSnapshots15.Remove(category); return; }
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverContent = Path.Combine(serverRoot, "content");
+        var clientContent = string.IsNullOrWhiteSpace(AcPath) ? "" : Path.Combine(AcPath, "content");
+        var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
+        var weatherRoot = Path.Combine(contentRoot, "weather");
+        IniKeyRow15.InstalledWeatherOptions = Directory.Exists(weatherRoot)
+            ? Directory.GetDirectories(weatherRoot).Select(Path.GetFileName).Where(n => !string.IsNullOrWhiteSpace(n))
+                .Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray()
+            : Array.Empty<string>();
+
         var rows = new ObservableCollection<IniKeyRow15>();
         foreach (var section in PresetWorkspace.ReadIniSections(cfg))
         foreach (var item in section.Items)
@@ -686,6 +696,7 @@ public partial class MainWindow
 
 public sealed class IniKeyRow15(string section, string key, string value, string description)
 {
+    public static string[] InstalledWeatherOptions { get; set; } = Array.Empty<string>();
     private static readonly string[] BooleanKeys =
     {
         "LOCKED_ENTRY_LIST", "LOOP_MODE", "PICKUP_MODE_ENABLED", "RANDOMIZE", "RANDOM_SKIN",
@@ -715,6 +726,7 @@ public sealed class IniKeyRow15(string section, string key, string value, string
             var k = Key.ToUpperInvariant();
             var v = Value.Trim().ToLowerInvariant();
             if (k is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN" or "AI") return true;
+            if (k == "GRAPHICS" && InstalledWeatherOptions.Length > 0) return true;
             if (BooleanKeys.Contains(k, StringComparer.Ordinal)) return true;
             if (k.EndsWith("_ALLOWED", StringComparison.Ordinal) &&
                 (v is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off"))
@@ -737,6 +749,7 @@ public sealed class IniKeyRow15(string section, string key, string value, string
                 v.Length > 0 && !options.Contains(v, StringComparer.OrdinalIgnoreCase)
                     ? options.Append(v).ToArray() : options;
 
+            if (k == "GRAPHICS") return AddCurrent(InstalledWeatherOptions);
             if (k is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN") return new[] { "0", "1", "2" };
             if (k == "AI") return new[] { "none", "auto", "fixed" };
             if (BooleanKeys.Contains(k, StringComparer.Ordinal) || k.EndsWith("_ALLOWED", StringComparison.Ordinal))
