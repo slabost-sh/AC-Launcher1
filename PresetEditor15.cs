@@ -686,43 +686,78 @@ public partial class MainWindow
 
 public sealed class IniKeyRow15(string section, string key, string value, string description)
 {
+    private static readonly string[] BooleanKeys =
+    {
+        "LOCKED_ENTRY_LIST", "LOOP_MODE", "PICKUP_MODE_ENABLED", "RANDOMIZE", "RANDOM_SKIN",
+        "REGISTER_TO_LOBBY", "INFINITE", "PIT_STOP_MANDATORY", "FIXED_SETUP",
+        "RACE_GAS_PENALTY_DISABLED", "__CM_DYNAMIC_TRACK_OFF", "__CM_BOOK_OFF",
+        "__CM_QUALIFY_OFF", "__CM_RACE_OFF"
+    };
+
+    private static readonly string[] MultiplierKeys =
+    {
+        "DAMAGE_MULT", "FUEL_RATE", "TYRE_WEAR_RATE", "TIRE_WEAR_RATE",
+        "FUEL_CONSUMPTION", "TYRE_CONSUMPTION", "TIRE_CONSUMPTION"
+    };
+
     public string Section { get; } = section;
     public string Key { get; } = key;
     public string Description { get; set; } = description;
     public string Value { get; set; } = value;
     public bool IsVirtual { get; set; }
     public string InitialValue { get; set; } = value;
+
+    // Known enumerations use a selector. Unknown/custom INI keys remain editable
+    // as text so the launcher never guesses their accepted values.
     public bool IsChoice
     {
         get
         {
-            var key = Key.ToUpperInvariant();
-            var value = Value.Trim().ToLowerInvariant();
-            if (key is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN") return value is "" or "0" or "1" or "2";
-            var booleanKey = key.EndsWith("_ALLOWED", StringComparison.Ordinal) ||
-                key is "LOCKED_ENTRY_LIST" or "LOOP_MODE" or "PICKUP_MODE_ENABLED" or "IS_OPEN" or
-                "RANDOMIZE" or "RANDOM_SKIN" or "REGISTER_TO_LOBBY" or "INFINITE" or "PIT_STOP_MANDATORY" or "FIXED_SETUP" or
-                "RACE_GAS_PENALTY_DISABLED" or "__CM_DYNAMIC_TRACK_OFF" or
-                "__CM_BOOK_OFF" or "__CM_QUALIFY_OFF" or "__CM_RACE_OFF";
-            return booleanKey && (value is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off");
+            var k = Key.ToUpperInvariant();
+            var v = Value.Trim().ToLowerInvariant();
+            if (k is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN" or "AI")
+                return true;
+            if (BooleanKeys.Contains(k, StringComparer.Ordinal))
+                return true;
+            if (k.EndsWith("_ALLOWED", StringComparison.Ordinal) &&
+                (v is "" or "0" or "1" or "true" or "false" or "yes" or "no" or "on" or "off"))
+                return true;
+            if (MultiplierKeys.Contains(k, StringComparer.Ordinal))
+                return true;
+            return false;
         }
     }
+
     public string[] ValueOptions
     {
         get
         {
-            var key = Key.ToUpperInvariant();
-            var normalized = Value.Trim().ToLowerInvariant();
-            if (key is "ABS_ALLOWED" or "TC_ALLOWED" or "IS_OPEN") return new[] { "0", "1", "2" };
-            if (normalized.Length == 0) return new[] { "0", "1" };
-            return normalized switch
+            var k = Key.ToUpperInvariant();
+            var v = Value.Trim();
+            var normalized = v.ToLowerInvariant();
+
+            if (k is "ABS_ALLOWED" or "TC_ALLOWED")
+                return new[] { "0", "1", "2" };
+            if (k == "IS_OPEN")
+                return new[] { "0", "1", "2" };
+            if (k == "AI")
+                return new[] { "none", "auto", "fixed" };
+            if (BooleanKeys.Contains(k, StringComparer.Ordinal) ||
+                k.EndsWith("_ALLOWED", StringComparison.Ordinal))
             {
-                "0" or "1" => new[] { "0", "1" },
-                "true" or "false" => new[] { "false", "true" },
-                "yes" or "no" => new[] { "no", "yes" },
-                "on" or "off" => new[] { "off", "on" },
-                _ => new[] { Value.Trim() }
-            };
+                if (normalized is "true" or "false") return new[] { "false", "true" };
+                if (normalized is "yes" or "no") return new[] { "no", "yes" };
+                if (normalized is "on" or "off") return new[] { "off", "on" };
+                return new[] { "0", "1" };
+            }
+            if (MultiplierKeys.Contains(k, StringComparer.Ordinal))
+            {
+                var options = new[] { "0", "25", "50", "75", "100", "125", "150", "200", "300" };
+                return v.Length > 0 && !options.Contains(v, StringComparer.Ordinal)
+                    ? options.Append(v).ToArray()
+                    : options;
+            }
+            return v.Length == 0 ? Array.Empty<string>() : new[] { v };
         }
     }
 }
