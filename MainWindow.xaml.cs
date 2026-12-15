@@ -741,10 +741,12 @@ public partial class MainWindow : System.Windows.Window
                 string V(string k)=>IniBlockValue(b.Value,k);
                 var skinField = V("SKIN");
                 var skinSeparator = skinField.IndexOf('/');
-                _entryRows.Add(new EntryRow{Model=V("MODEL"),Skin=skinSeparator >= 0 ? skinField[..skinSeparator] : skinField,
+                var entryRow = new EntryRow{Model=V("MODEL"),Skin=skinSeparator >= 0 ? skinField[..skinSeparator] : skinField,
                     CspCode=skinSeparator >= 0 ? skinField[(skinSeparator+1)..] : "",
                     DriverName=V("DRIVERNAME"),Team=V("TEAM"),Guid=V("GUID"),Ballast=V("BALLAST"),Restrictor=V("RESTRICTOR"),
-                    AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI").Trim().ToLowerInvariant(),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value});
+                    AiMode=string.IsNullOrWhiteSpace(V("AI"))?"none":V("AI").Trim().ToLowerInvariant(),SpectatorMode=V("SPECTATOR_MODE"),RawBlock=b.Value};
+                RefreshEntrySkins15(entryRow);
+                _entryRows.Add(entryRow);
             }
         }
         _entryRowsView = CollectionViewSource.GetDefaultView(_entryRows);
@@ -817,6 +819,49 @@ public partial class MainWindow : System.Windows.Window
         }
         if (EntryGrid.Columns.FirstOrDefault() is System.Windows.Controls.DataGridComboBoxColumn modelColumn)
             modelColumn.ItemsSource = availableCars;
+    }
+
+    private void EditTrack_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (EditTrackConfig == null || EditTrack == null) return;
+        var track = EditTrack.SelectedItem?.ToString() ?? EditTrack.Text;
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverContent = Path.Combine(serverRoot, "content");
+        var clientContent = string.IsNullOrWhiteSpace(AcPath) ? "" : Path.Combine(AcPath, "content");
+        var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
+        EditTrackConfig.Items.Clear();
+        EditTrackConfig.Items.Add("");
+        var layouts = Path.Combine(contentRoot, "tracks", track, "configs");
+        if (Directory.Exists(layouts))
+            foreach (var dir in Directory.GetDirectories(layouts).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+                EditTrackConfig.Items.Add(Path.GetFileName(dir));
+        EditTrackConfig.SelectedIndex = 0;
+    }
+
+    private void RefreshEntrySkins15(EntryRow row)
+    {
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverContent = Path.Combine(serverRoot, "content");
+        var clientContent = string.IsNullOrWhiteSpace(AcPath) ? "" : Path.Combine(AcPath, "content");
+        var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
+        var safeModel = row.Model?.Trim() ?? "";
+        var skins = Path.Combine(contentRoot, "cars", safeModel, "skins");
+        row.AvailableSkins = Directory.Exists(skins)
+            ? Directory.GetDirectories(skins).Select(Path.GetFileName).Where(n => !string.IsNullOrWhiteSpace(n))
+                .Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray()
+            : Array.Empty<string>();
+        if (row.Skin.Length > 0 && !row.AvailableSkins.Contains(row.Skin, StringComparer.OrdinalIgnoreCase))
+            row.AvailableSkins = row.AvailableSkins.Append(row.Skin).ToArray();
+    }
+
+    private void EntryGrid_CellEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
+    {
+        if (e.Column.DisplayIndex != 0 || e.Row.Item is not EntryRow row) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            RefreshEntrySkins15(row);
+            EntryGrid.Items.Refresh();
+        }), System.Windows.Threading.DispatcherPriority.Background);
     }
 
     private void LoadTrackPreview()
@@ -925,6 +970,7 @@ public partial class MainWindow : System.Windows.Window
     {
         if(EntryGrid.SelectedItem is not EntryRow r){MessageBox.Show("Выбери машину для копирования.");return;}
         var copy=new EntryRow{Model=r.Model,Skin=r.Skin,CspCode=r.CspCode,DriverName=r.DriverName,Team=r.Team,Guid="",Ballast=r.Ballast,Restrictor=r.Restrictor,AiMode=r.AiMode,SpectatorMode=r.SpectatorMode};
+        RefreshEntrySkins15(copy);
         _entryRows.Insert(_entryRows.IndexOf(r)+1,copy);
         EntryGrid.SelectedItem=copy;
     }
@@ -1326,4 +1372,4 @@ public sealed record KnownDriverOption(string DriverName, string Guid)
         string.IsNullOrWhiteSpace(Guid) ? DriverName : DriverName + " [" + Guid + "]";
 }
 
-public class EntryRow { public string Model{get;set;}=""; public string Skin{get;set;}=""; public string CspCode{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public string AiMode{get;set;}="none"; public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
+public class EntryRow { public string[] AvailableSkins{get;set;}=Array.Empty<string>(); public string Model{get;set;}=""; public string Skin{get;set;}=""; public string CspCode{get;set;}=""; public string DriverName{get;set;}=""; public string Team{get;set;}=""; public string Guid{get;set;}=""; public string Ballast{get;set;}="0"; public string Restrictor{get;set;}="0"; public string AiMode{get;set;}="none"; public string SpectatorMode{get;set;}="0"; public string RawBlock{get;set;}=""; }
