@@ -721,7 +721,7 @@ public partial class MainWindow : System.Windows.Window
         EditServerName.Text=ReadIniValue(path,"SERVER","NAME");
         EditTrack.Text=ReadIniValue(path,"SERVER","TRACK");
         EditTrackConfig.Text=ReadIniValue(path,"SERVER","CONFIG_TRACK");
-        EditCars.Text=ReadIniValue(path,"SERVER","CARS");
+        LoadMainSelectors15(path);
         EditMaxClients.Text=ReadIniValue(path,"SERVER","MAX_CLIENTS");
         EditUdpPort.Text=ReadIniValue(path,"SERVER","UDP_PORT");
         EditTcpPort.Text=ReadIniValue(path,"SERVER","TCP_PORT");
@@ -772,6 +772,53 @@ public partial class MainWindow : System.Windows.Window
         foreach(var line in block.Split(new[]{"\r\n","\n"},StringSplitOptions.None)){var p=line.IndexOf('=');if(p>0&&line[..p].Trim().Equals(key,StringComparison.OrdinalIgnoreCase))return line[(p+1)..].Trim();}
         return "";
     }
+    private void LoadMainSelectors15(string cfgPath)
+    {
+        var currentTrack = ReadIniValue(cfgPath, "SERVER", "TRACK").Trim();
+        var currentLayout = ReadIniValue(cfgPath, "SERVER", "CONFIG_TRACK").Trim();
+        var selectedCars = ReadIniValue(cfgPath, "SERVER", "CARS")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        EditTrack.Items.Clear();
+        EditTrackConfig.Items.Clear();
+        EditCarsList.Items.Clear();
+        EditMaxClients.ItemsSource = Enumerable.Range(1, 128).Select(n => n.ToString()).ToArray();
+
+        var serverRoot = Path.GetDirectoryName(ServerExeBox.Text.Trim()) ?? ServerFolderBox.Text.Trim();
+        var serverContent = Path.Combine(serverRoot, "content");
+        var clientContent = string.IsNullOrWhiteSpace(AcPath) ? "" : Path.Combine(AcPath, "content");
+        var contentRoot = Directory.Exists(serverContent) ? serverContent : clientContent;
+
+        var tracksRoot = Path.Combine(contentRoot, "tracks");
+        if (Directory.Exists(tracksRoot))
+        {
+            foreach (var dir in Directory.GetDirectories(tracksRoot).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+                EditTrack.Items.Add(Path.GetFileName(dir));
+        }
+        EditTrack.Text = currentTrack;
+
+        var layoutsRoot = Path.Combine(tracksRoot, currentTrack, "configs");
+        EditTrackConfig.Items.Add("");
+        if (Directory.Exists(layoutsRoot))
+            foreach (var dir in Directory.GetDirectories(layoutsRoot).OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+                EditTrackConfig.Items.Add(Path.GetFileName(dir));
+        EditTrackConfig.Text = currentLayout;
+
+        var carsRoot = Path.Combine(contentRoot, "cars");
+        var availableCars = Directory.Exists(carsRoot)
+            ? Directory.GetDirectories(carsRoot).Select(Path.GetFileName).Where(n => !string.IsNullOrWhiteSpace(n))
+                .Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray()
+            : Array.Empty<string>();
+        foreach (var car in availableCars)
+        {
+            EditCarsList.Items.Add(car);
+            if (selectedCars.Contains(car)) EditCarsList.SelectedItems.Add(car);
+        }
+        if (EntryGrid.Columns.FirstOrDefault() is System.Windows.Controls.DataGridComboBoxColumn modelColumn)
+            modelColumn.ItemsSource = availableCars;
+    }
+
     private void LoadTrackPreview()
     {
         TrackPreview.Source=null; var id=EditTrack.Text.Trim(); if(id==""||AcPath==null)return;
@@ -803,7 +850,7 @@ public partial class MainWindow : System.Windows.Window
         }
         foreach(var portText in new[]{EditUdpPort.Text,EditTcpPort.Text,EditHttpPort.Text})
             if(!string.IsNullOrWhiteSpace(portText)&&(!int.TryParse(portText,out var port)||port<1||port>65535)){MessageBox.Show("Порты должны быть числами от 1 до 65535.");return;}
-        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",EditCars.Text),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));_mainPresetSnapshot15=(Path.GetFullPath(path),Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
+        try{BackupPresetFile(path);var t=File.ReadAllText(path);foreach(var kv in new[]{("NAME",EditServerName.Text),("TRACK",EditTrack.Text),("CONFIG_TRACK",EditTrackConfig.Text),("CARS",string.Join(";",EditCarsList.SelectedItems.Cast<string>())),("MAX_CLIENTS",n.ToString()),("UDP_PORT",EditUdpPort.Text),("TCP_PORT",EditTcpPort.Text),("HTTP_PORT",EditHttpPort.Text),("PASSWORD",EditPassword.Text)})t=SetIniValue(t,"SERVER",kv.Item1,kv.Item2);File.WriteAllText(path,t,new UTF8Encoding(false));_mainPresetSnapshot15=(Path.GetFullPath(path),Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));Log("Сохранён MAIN: "+Path.GetFileName(SelectedPresetPath));MessageBox.Show("Сохранено в server_cfg.ini выбранного пресета.");RefreshPresets(false);LoadPresetEditor();}catch(Exception ex){MessageBox.Show("Ошибка сохранения: "+ex.Message);}
     }
     private static string SetIniValue(string text,string section,string key,string value)
         => PresetWorkspace.SetIniValue(text,section,key,value);
