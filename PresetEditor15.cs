@@ -709,6 +709,27 @@ public sealed class IniKeyRow15(string section, string key, string value, string
     private static readonly string[] DamageKeys = { "DAMAGE_MULTIPLIER" };
     private static readonly string[] SessionTimeKeys = { "TIME", "WAIT_TIME", "DURATION" };
     private static readonly string[] LapCountKeys = { "LAPS" };
+    private static readonly Dictionary<string, string[]> NumericChoices = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["SUN_ANGLE"] = Enumerable.Range(0, 24).Select(i => (i * 15).ToString()).ToArray(),
+        ["TIME_OF_DAY_MULT"] = new[] { "0", "0.5", "1", "2", "4", "8" },
+        ["ALLOWED_TYRES_OUT"] = new[] { "0", "1", "2", "3", "4", "5" },
+        ["MAX_CONTACTS_PER_KM"] = new[] { "0", "1", "2", "3", "5", "10" },
+        ["KICK_QUORUM"] = new[] { "0", "10", "20", "25", "30", "40", "50", "60", "75", "80", "90", "100" },
+        ["VOTING_QUORUM"] = new[] { "0", "10", "20", "25", "30", "40", "50", "60", "75", "80", "90", "100" },
+        ["BASE_TEMPERATURE_AMBIENT"] = new[] { "-10", "-5", "0", "5", "10", "15", "20", "25", "30", "35", "40" },
+        ["BASE_TEMPERATURE_ROAD"] = new[] { "-10", "0", "10", "20", "26", "30", "40", "50", "60" },
+        ["VARIATION_AMBIENT"] = new[] { "0", "1", "2", "3", "5", "10" },
+        ["VARIATION_ROAD"] = new[] { "0", "1", "2", "3", "5", "10" },
+        ["WIND_BASE_SPEED_MIN"] = new[] { "0", "1", "2", "5", "10", "15", "20" },
+        ["WIND_BASE_SPEED_MAX"] = new[] { "0", "1", "2", "5", "10", "15", "20" },
+        ["WIND_BASE_DIRECTION"] = Enumerable.Range(0, 8).Select(i => (i * 45).ToString()).ToArray(),
+        ["WIND_VARIATION_DIRECTION"] = new[] { "0", "15", "30", "45", "60", "90", "120", "180" },
+        ["SESSION_START"] = new[] { "50", "60", "70", "80", "85", "90", "95", "98", "100" },
+        ["SESSION_TRANSFER"] = new[] { "0", "25", "50", "75", "90", "100" },
+        ["LAP_GAIN"] = new[] { "0", "1", "2", "3", "5", "10" },
+        ["RANDOMNESS"] = new[] { "0", "1", "2", "5", "10" }
+    };
 
     public string Section { get; } = section;
     public string Key { get; } = key;
@@ -734,7 +755,7 @@ public sealed class IniKeyRow15(string section, string key, string value, string
             return MultiplierKeys.Contains(k, StringComparer.Ordinal) ||
                 DamageKeys.Contains(k, StringComparer.Ordinal) ||
                 SessionTimeKeys.Contains(k, StringComparer.Ordinal) ||
-                LapCountKeys.Contains(k, StringComparer.Ordinal);
+                LapCountKeys.Contains(k, StringComparer.Ordinal) || NumericChoices.ContainsKey(k);
         }
     }
 
@@ -767,6 +788,7 @@ public sealed class IniKeyRow15(string section, string key, string value, string
                 return AddCurrent(new[] { "0", "5", "10", "15", "20", "30", "45", "60", "90", "120" });
             if (LapCountKeys.Contains(k, StringComparer.Ordinal))
                 return AddCurrent(new[] { "1", "3", "5", "8", "10", "15", "20", "30", "50" });
+            if (NumericChoices.TryGetValue(k, out var choices)) return AddCurrent(choices);
             return v.Length == 0 ? Array.Empty<string>() : new[] { v };
         }
     }
